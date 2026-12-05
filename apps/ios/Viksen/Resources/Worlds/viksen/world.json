@@ -51,7 +51,7 @@
           "spatial": {
             "azimuth": 0,
             "elevation": -5,
-            "distance": 2.0,
+            "distance": 2,
             "width": 60
           }
         },
@@ -117,7 +117,7 @@
           "spatial": {
             "azimuth": 180,
             "elevation": 25,
-            "distance": 3.0,
+            "distance": 3,
             "width": 90
           }
         },
@@ -139,7 +139,7 @@
           "spatial": {
             "azimuth": -60,
             "elevation": 10,
-            "distance": 2.0,
+            "distance": 2,
             "width": 30
           }
         }
@@ -328,7 +328,7 @@
           "pattern": "x...............",
           "energy": [
             0.55,
-            1.0
+            1
           ],
           "gainDb": -3,
           "pan": 0
@@ -341,7 +341,7 @@
           "pattern": "........................x.......",
           "energy": [
             0.4,
-            1.0
+            1
           ],
           "gainDb": -4,
           "pan": 0
@@ -354,7 +354,7 @@
           "pattern": "x...................x...........",
           "energy": [
             0.7,
-            1.0
+            1
           ],
           "gainDb": -6,
           "pan": 0.4,
@@ -367,7 +367,7 @@
           "beats": 4,
           "pattern": "x...............................",
           "energy": [
-            0.0,
+            0,
             0.35
           ],
           "gainDb": -8,
@@ -400,7 +400,7 @@
         "barOffsetSeconds": 0.656,
         "loop": {
           "fromSeconds": 0,
-          "toSeconds": 279.0
+          "toSeconds": 279
         }
       },
       "adaptive": {
@@ -439,7 +439,7 @@
           "spatial": {
             "azimuth": 0,
             "elevation": -5,
-            "distance": 2.0,
+            "distance": 2,
             "width": 60
           }
         },
@@ -505,7 +505,7 @@
           "spatial": {
             "azimuth": 180,
             "elevation": 25,
-            "distance": 3.0,
+            "distance": 3,
             "width": 90
           }
         },
@@ -538,7 +538,7 @@
           "spatial": {
             "azimuth": -60,
             "elevation": 10,
-            "distance": 2.0,
+            "distance": 2,
             "width": 30
           }
         }
@@ -781,7 +781,7 @@
           "spatial": {
             "azimuth": 0,
             "elevation": -5,
-            "distance": 2.0,
+            "distance": 2,
             "width": 60
           }
         },
@@ -847,7 +847,7 @@
           "spatial": {
             "azimuth": 180,
             "elevation": 25,
-            "distance": 3.0,
+            "distance": 3,
             "width": 90
           }
         },
@@ -869,7 +869,7 @@
           "spatial": {
             "azimuth": -60,
             "elevation": 10,
-            "distance": 2.0,
+            "distance": 2,
             "width": 30
           }
         }
@@ -1110,7 +1110,7 @@
           "spatial": {
             "azimuth": 0,
             "elevation": -5,
-            "distance": 2.0,
+            "distance": 2,
             "width": 60
           }
         },
@@ -1176,7 +1176,7 @@
           "spatial": {
             "azimuth": 180,
             "elevation": 25,
-            "distance": 3.0,
+            "distance": 3,
             "width": 90
           }
         },
@@ -1209,7 +1209,7 @@
           "spatial": {
             "azimuth": -60,
             "elevation": 10,
-            "distance": 2.0,
+            "distance": 2,
             "width": 30
           }
         }
@@ -1478,7 +1478,7 @@
           "spatial": {
             "azimuth": 0,
             "elevation": -5,
-            "distance": 2.0,
+            "distance": 2,
             "width": 60
           }
         },
@@ -1544,7 +1544,7 @@
           "spatial": {
             "azimuth": 180,
             "elevation": 25,
-            "distance": 3.0,
+            "distance": 3,
             "width": 90
           }
         },
@@ -1577,7 +1577,7 @@
           "spatial": {
             "azimuth": -60,
             "elevation": 10,
-            "distance": 2.0,
+            "distance": 2,
             "width": 30
           }
         }
@@ -1756,7 +1756,7 @@
     {
       "slot": "storm",
       "id": "lunar-storm-promise",
-      "title": "Sanctuary from the Rain",
+      "title": "Sanctuary in Rain",
       "music": {
         "tempo": 80,
         "key": "B minor",
@@ -1803,7 +1803,7 @@
           "spatial": {
             "azimuth": 0,
             "elevation": -5,
-            "distance": 2.0,
+            "distance": 2,
             "width": 60
           }
         },
@@ -1869,7 +1869,7 @@
           "spatial": {
             "azimuth": 180,
             "elevation": 25,
-            "distance": 3.0,
+            "distance": 3,
             "width": 90
           }
         },
@@ -1902,7 +1902,7 @@
           "spatial": {
             "azimuth": -60,
             "elevation": 10,
-            "distance": 2.0,
+            "distance": 2,
             "width": 30
           }
         }
@@ -2095,10 +2095,371 @@
     },
     {
       "slot": "thunderstorm",
-      "id": "sanctuary-from-the-storm",
+      "id": "sanctuary-in-storm",
+      "title": "Sanctuary in Storm",
       "plays": "storm",
-      "title": "Sanctuary from the Storm",
-      "stems": []
+      "music": {
+        "tempo": 80.5,
+        "key": "",
+        "beatsPerBar": 4,
+        "barOffsetSeconds": 0,
+        "loop": {
+          "fromSeconds": 0,
+          "toSeconds": 339.362979
+        }
+      },
+      "adaptive": {
+        "jumpEveryBars": 4,
+        "minStayBars": 8,
+        "crossfadeBeats": 2
+      },
+      "fadeSeconds": 3,
+      "stems": [
+        {
+          "id": "lead-vocals",
+          "file": "sanctuary-in-storm-lead-vocals.m4a",
+          "title": "Lead Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1.5,
+            "width": 20
+          }
+        },
+        {
+          "id": "backing-vocals",
+          "file": "sanctuary-in-storm-backing-vocals.m4a",
+          "title": "Backing Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 10,
+            "distance": 2.2,
+            "width": 100
+          }
+        },
+        {
+          "id": "drums",
+          "file": "sanctuary-in-storm-drums.m4a",
+          "title": "Drums",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -5,
+            "distance": 2,
+            "width": 60
+          }
+        },
+        {
+          "id": "bass",
+          "file": "sanctuary-in-storm-bass.m4a",
+          "title": "Bass",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -10,
+            "distance": 1.4,
+            "width": 20
+          }
+        },
+        {
+          "id": "guitar",
+          "file": "sanctuary-in-storm-guitar.m4a",
+          "title": "Guitar",
+          "spatial": {
+            "azimuth": 55,
+            "elevation": 0,
+            "distance": 1.8,
+            "width": 30
+          }
+        },
+        {
+          "id": "keyboard",
+          "file": "sanctuary-in-storm-keyboard.m4a",
+          "title": "Keyboard",
+          "spatial": {
+            "azimuth": -40,
+            "elevation": 0,
+            "distance": 1.6,
+            "width": 40
+          }
+        },
+        {
+          "id": "percussion",
+          "file": "sanctuary-in-storm-percussion.m4a",
+          "title": "Percussion",
+          "spatial": {
+            "azimuth": -25,
+            "elevation": 5,
+            "distance": 1.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "strings",
+          "file": "sanctuary-in-storm-strings.m4a",
+          "title": "Strings",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 15,
+            "distance": 2.8,
+            "width": 150
+          }
+        },
+        {
+          "id": "synth",
+          "file": "sanctuary-in-storm-synth.m4a",
+          "title": "Synth",
+          "spatial": {
+            "azimuth": 180,
+            "elevation": 25,
+            "distance": 3,
+            "width": 90
+          }
+        },
+        {
+          "id": "fx",
+          "file": "sanctuary-in-storm-fx.m4a",
+          "title": "FX",
+          "spatial": {
+            "azimuth": 120,
+            "elevation": 10,
+            "distance": 2.5,
+            "width": 60
+          }
+        },
+        {
+          "id": "brass",
+          "file": "sanctuary-in-storm-brass.m4a",
+          "title": "Brass",
+          "spatial": {
+            "azimuth": 70,
+            "elevation": 15,
+            "distance": 2.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "woodwinds",
+          "file": "sanctuary-in-storm-woodwinds.m4a",
+          "title": "Woodwinds",
+          "spatial": {
+            "azimuth": -60,
+            "elevation": 10,
+            "distance": 2,
+            "width": 30
+          }
+        }
+      ],
+      "rules": [
+        {
+          "stem": "lead-vocals",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          },
+          "gainDb": 0,
+          "otherwiseDb": -3,
+          "label": "The voice comes close when you are still"
+        },
+        {
+          "stem": "drums",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "The rhythm rises when you move"
+        },
+        {
+          "stem": "strings",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "Strings open up in the quiet"
+        }
+      ],
+      "sections": [
+        {
+          "id": "before-the-tempest",
+          "title": "Before the Tempest",
+          "fromSeconds": 0,
+          "toSeconds": 20,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-voice-within",
+          "title": "The Voice Within",
+          "fromSeconds": 20,
+          "toSeconds": 50,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-shelter-takes-shape",
+          "title": "A Shelter Takes Shape",
+          "fromSeconds": 50,
+          "toSeconds": 90,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-gathering-current",
+          "title": "The Gathering Current",
+          "fromSeconds": 90,
+          "toSeconds": 120,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "holding-the-center",
+          "title": "Holding the Center",
+          "fromSeconds": 120,
+          "toSeconds": 150,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-sky-draws-near",
+          "title": "The Sky Draws Near",
+          "fromSeconds": 150,
+          "toSeconds": 170,
+          "label": ""
+        },
+        {
+          "id": "within-the-storm",
+          "title": "Within the Storm",
+          "fromSeconds": 170,
+          "toSeconds": 200,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-tempest-holds",
+          "title": "The Tempest Holds",
+          "fromSeconds": 200,
+          "toSeconds": 230,
+          "label": "Your heart rate is up",
+          "when": {
+            "all": [
+              {
+                "type": "intensityAtLeast",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-eye",
+          "title": "The Eye",
+          "fromSeconds": 230,
+          "toSeconds": 240,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-returning-surge",
+          "title": "The Returning Surge",
+          "fromSeconds": 240,
+          "toSeconds": 270,
+          "label": "Your surroundings are loud",
+          "when": {
+            "all": [
+              {
+                "type": "loud"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-storm-recedes",
+          "title": "The Storm Recedes",
+          "fromSeconds": 270,
+          "toSeconds": 300,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-last-breath",
+          "title": "A Last Breath",
+          "fromSeconds": 300,
+          "toSeconds": 320,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sanctuary",
+          "title": "Sanctuary",
+          "fromSeconds": 320,
+          "toSeconds": 339.362979,
+          "label": ""
+        }
+      ]
     },
     {
       "slot": "snow",
