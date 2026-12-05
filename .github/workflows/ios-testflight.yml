@@ -131,7 +131,7 @@ jobs:
           [ -n "$ASSETS_TOKEN" ] || { echo "::error::ASSETS_TOKEN is not set"; exit 1; }
           git clone --depth 1 --filter=blob:none --sparse \
             "https://x-access-token:${ASSETS_TOKEN}@github.com/Krowsingre/viksen-assets.git" "$RUNNER_TEMP/assets"
-          git -C "$RUNNER_TEMP/assets" sparse-checkout set art theme/lunar-promise theme/lunar-dark-promise theme/lunar-storm-promise theme/what-was-once theme/the-first-stirring theme/against-the-gathering-dark theme/threshold ambience/weather ambience/transitions
+          git -C "$RUNNER_TEMP/assets" sparse-checkout set art theme/lunar-promise theme/lunar-dark-promise theme/lunar-storm-promise theme/what-was-once theme/the-first-stirring theme/against-the-gathering-dark theme/sanctuary-in-storm theme/threshold ambience/weather ambience/transitions
           # Every image of the app (never committed to this repository).
           tools/fetch_art.sh "$RUNNER_TEMP/assets"
           dest=apps/ios/Viksen/Resources/Worlds/viksen
@@ -156,7 +156,7 @@ jobs:
           done
           n=$(ls "$dest"/what-was-once-*.m4a | wc -l); [ "$n" -eq 12 ] || { echo "::error::expected 12 waning crescent stems, found $n"; exit 1; }
           # The First Stirring of the Light (Waxing Crescent, 11 stems), Against the Gathering Dark (First Quarter, 12).
-          for song in the-first-stirring:11 against-the-gathering-dark:12; do
+          for song in the-first-stirring:11 against-the-gathering-dark:12 sanctuary-in-storm:12; do
             id=${song%%:*}; want=${song##*:}
             for f in "$RUNNER_TEMP/assets/theme/$id/"*.m4a; do cp "$f" "$dest/$id-$(basename "$f")"; done
             n=$(ls "$dest"/$id-*.m4a | wc -l); [ "$n" -eq "$want" ] || { echo "::error::expected $want $id stems, found $n"; exit 1; }
