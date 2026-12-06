@@ -164,6 +164,15 @@ typedef NS_ENUM(NSInteger, AtmosBusId) {
 // The songs (tracks) of a Dimension: @{ @"id": song id, @"title": NSString, @"files": NSArray<NSString *> }.
 // Single-song Dimensions have one song whose id is the Dimension id.
 - (NSArray<NSDictionary<NSString *, id> *> *)songsForWorld:(NSString *)worldID NS_SWIFT_NAME(songs(forWorld:));
+// Test audition: exposes only complete songs and loads just the selected song.
+- (NSArray<NSDictionary<NSString *, id> *> *)auditionSongsForWorld:(NSString *)worldID
+                                                       audioFiles:(nullable NSDictionary<NSString *, NSURL *> *)files
+    NS_SWIFT_NAME(auditionSongs(forWorld:audioFiles:));
+- (BOOL)loadAuditionSong:(NSString *)songID world:(NSString *)worldID
+             audioFiles:(nullable NSDictionary<NSString *, NSURL *> *)files error:(NSError **)error
+    NS_SWIFT_NAME(loadAuditionSong(_:world:audioFiles:));
+- (void)startAuditionNearLoop:(BOOL)nearLoop NS_SWIFT_NAME(startAudition(nearLoop:));
+@property (nonatomic) BOOL auditionLoopCheck;
 - (void)startWorld;
 - (void)stopWorld;
 - (void)unloadWorld;

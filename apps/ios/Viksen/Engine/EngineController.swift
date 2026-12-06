@@ -262,23 +262,26 @@ final class EngineController {
             if bridge.dawn != nightClock.isDawn { bridge.dawn = nightClock.isDawn }
             if bridge.dusk != nightClock.isDusk { bridge.dusk = nightClock.isDusk }
             // Rain and thunder under the music while it rains and a Dimension plays.
-            rainAmbience.update(!raining || activeDimensionID == nil ? .none : (weather.mood == .storm ? .storm : .rain))
+            rainAmbience.update(songAudition != nil || !raining || activeDimensionID == nil ? .none : (weather.mood == .storm ? .storm : .rain))
             // Transition effects when a day-and-night Dimension changes song: the drone
             // into night or rain, the bells back into day.
             let time = raining ? "rain" : (nightClock.isNight ? "night" : "day")
-            if let id = activeDimensionID, (worlds.first { $0.worldID == id }?.songCount ?? 1) > 1,
+            if songAudition == nil, let id = activeDimensionID, (worlds.first { $0.worldID == id }?.songCount ?? 1) > 1,
                let previous = songTime, previous != time {
                 transitionCue.play(time == "day" ? .bells : .drone)
             }
-            songTime = activeDimensionID == nil ? nil : time
-            let audible = worldStatus.playing
+            songTime = activeDimensionID == nil || songAudition != nil ? nil : time
+            let audible = worldStatus.playing && songAudition == nil
+            // Pass no Dimension during an audition: reset the clocks without awarding
+            // progress or touching the player's current discovery/secret counters.
+            let progressDimensionID = songAudition == nil ? currentDimensionID : nil
             AtmosProgress.night = nightClock.isNight   // a night keeps its evening's lunar date
             // Only tonight's lunar song, after dark, counts. TestFlight-only check of the
             // counter: any song counts, at any hour.
             let testing = AppBuild.isTestFlight && UserDefaults.standard.bool(forKey: "test.anySongIsLunar")
             let songPhase = testing ? progress.currentPhaseID
                 : (nightClock.isNight ? worldStatus.songLunarPhaseId : "")
-            progress.tick(dimensionID: currentDimensionID, songPhaseID: songPhase, audible: audible)
+            progress.tick(dimensionID: progressDimensionID, songPhaseID: songPhase, audible: audible)
             // Moon events (owner, 2026-11-11): their hidden songs play first, and 3 minutes of a
             // Dimension during one finds its secret. The local sky needs the approximate
             // location already used for weather or sunset; without it eclipses stay hidden.
@@ -288,7 +291,7 @@ final class EngineController {
                                                         latitude: place.map { NSNumber(value: $0.latitude) },
                                                         longitude: place.map { NSNumber(value: $0.longitude) })
             if bridge.moonEvents != events { bridge.moonEvents = events }
-            progress.tickSecrets(dimensionID: currentDimensionID, events: events, audible: audible)
+            progress.tickSecrets(dimensionID: progressDimensionID, events: events, audible: audible)
             updateNowPlaying()
         }
         // Dropouts: log the increase at most once a minute.
@@ -334,6 +337,7 @@ final class EngineController {
 
     private func stopIfPlaying(_ dimensionID: String) {
         if worldStatus.loaded && worldStatus.worldID == dimensionID {
+            if songAudition != nil { endAudition(restore: false); return }
             bridge.unloadWorld()
             worldStatus = bridge.worldStatus()
         }
@@ -431,8 +435,12 @@ final class EngineController {
     }
 
     func enterWorld(_ world: AtmosWorldInfo) {
-        lastDimensionID = world.worldID
-        UserDefaults.standard.set(world.worldID, forKey: "lastDimension")
+        enterWorld(world, remember: true)
+    }
+
+    private func enterWorld(_ world: AtmosWorldInfo, remember: Bool) {
+        if songAudition != nil { endAudition(restore: false, resumeOpeningSound: false) }
+        if remember { selectDimension(world.worldID) }
         if worldStatus.loaded && worldStatus.worldID == world.worldID && worldStatus.playing { return }
         do {
             let started = Date()
@@ -460,6 +468,7 @@ final class EngineController {
 
     /// Leaves the current World with a fade-out.
     func leaveWorld() {
+        if songAudition != nil { endAudition(restore: false); return }
         AppLog.info("Leave Dimension \(worldStatus.worldID)")
         bridge.stopWorld()
         // Back to the opening loops once the Dimension has faded out (if they are on).
@@ -467,6 +476,110 @@ final class EngineController {
             guard let self, self.activeDimensionID == nil else { return }
             self.threshold.start(engineAudioRunning: self.audioRunning)
         }
+    }
+
+    // MARK: Song Audition (iPhone TestFlight / debug only)
+
+    static var allowsSongAudition: Bool {
+        #if os(iOS)
+        AppBuild.isTestFlight
+        #else
+        false
+        #endif
+    }
+
+    struct AuditionSong: Identifiable, Equatable {
+        let id: String
+        let title: String
+        let role: String
+    }
+
+    struct SongAudition {
+        let dimensionID: String
+        let song: AuditionSong
+    }
+
+    private(set) var songAudition: SongAudition?
+    private var preAuditionDimensionID: String?
+
+    func auditionSongs(in world: AtmosWorldInfo) -> [AuditionSong] {
+        guard Self.allowsSongAudition, isPlayable(world) else { return [] }
+        return bridge.auditionSongs(forWorld: world.worldID, audioFiles: downloads.audioFiles(world.worldID))
+            .compactMap { value in
+                guard let id = value["id"] as? String, let title = value["title"] as? String else { return nil }
+                let phase = value["lunarPhase"] as? String ?? ""
+                let role = phase.isEmpty ? (value["role"] as? String ?? "") : Lunar.phaseName(phase)
+                return AuditionSong(id: id, title: title, role: role)
+            }
+    }
+
+    func playAudition(_ song: AuditionSong, in world: AtmosWorldInfo, nearLoop: Bool) {
+        guard Self.allowsSongAudition, auditionSongs(in: world).contains(where: { $0.id == song.id }) else {
+            lastError = "This song's audio is not available on this device."
+            return
+        }
+        lastError = nil
+        if songAudition == nil {
+            let old = bridge.worldStatus()
+            preAuditionDimensionID = old.playing ? old.worldID : nil
+        }
+        songAudition = SongAudition(dimensionID: world.worldID, song: song)
+        bridge.auditionLoopCheck = nearLoop
+        rainAmbience.update(.none)
+        songTime = nil
+        resetAuditionProgressClocks()
+        do {
+            try bridge.loadAuditionSong(song.id, world: world.worldID, audioFiles: downloads.audioFiles(world.worldID))
+            if !audioRunning { startAudio() }
+            guard audioRunning else {
+                let failure = lastError ?? "Couldn't start audio."
+                endAudition(restore: true)
+                lastError = failure
+                return
+            }
+            applySpatial(force: true)
+            bridge.clearPanic()
+            threshold.fadeOut(seconds: 0.25)
+            bridge.startAudition(nearLoop: nearLoop)
+            refreshAuditionTransport()
+            AppLog.info("Audition \(song.id) in \(world.worldID) (loop check: \(nearLoop))")
+        } catch {
+            endAudition(restore: true)
+            lastError = error.localizedDescription
+        }
+    }
+
+    func returnToAutomatic() { endAudition(restore: true) }
+
+    private func endAudition(restore: Bool, resumeOpeningSound: Bool = true) {
+        guard songAudition != nil else { return }
+        let previous = preAuditionDimensionID
+        // Unload before enabling discovery again; even an ending audition must not count.
+        bridge.unloadWorld()
+        bridge.auditionLoopCheck = false
+        songAudition = nil
+        preAuditionDimensionID = nil
+        resetAuditionProgressClocks()
+        refreshAuditionTransport()
+        if restore, let previous, let world = worlds.first(where: { $0.worldID == previous && isPlayable($0) }) {
+            // The ordinary load runs the resolver against the current context, not the audition.
+            enterWorld(world, remember: false)
+            refreshAuditionTransport()
+        } else if resumeOpeningSound {
+            threshold.start(engineAudioRunning: audioRunning)
+        }
+    }
+
+    private func resetAuditionProgressClocks() {
+        progress.tick(dimensionID: nil, songPhaseID: "", audible: false)
+        progress.tickSecrets(dimensionID: nil, events: [], audible: false)
+    }
+
+    private func refreshAuditionTransport() {
+        worldStatus = bridge.worldStatus()
+        loadedDimensionID = worldStatus.loaded ? worldStatus.worldID : nil
+        activeDimensionID = worldStatus.playing ? worldStatus.worldID : nil
+        updateNowPlaying()
     }
 
     // MARK: 3D audio and adaptive music
@@ -506,7 +619,9 @@ final class EngineController {
     /// Headphones out: a gentle step back to regular reality. The microphone paths were
     /// silenced at once by the bridge; the mic turns off and the Dimension fades out.
     private func leaveAugmentedReality() {
-        let playingDimension = worldStatus.playing ? worldStatus.worldID : nil
+        let playingDimension = songAudition != nil ? preAuditionDimensionID
+            : (worldStatus.playing ? worldStatus.worldID : nil)
+        if songAudition != nil { endAudition(restore: false, resumeOpeningSound: false) }
         augmentedResume = (playingDimension, micEnabled, roomBlendOn)
         if micEnabled { setMicEnabled(false) }
         if playingDimension != nil { bridge.stopWorld() }   // fades out

@@ -32,6 +32,7 @@ struct HomeView: View {
                     LunarDayLine(wide: wide)
                     Spacer(minLength: 14)
                     if engine.previousRunEndedUnexpectedly { RestoreCard().padding(.horizontal, 24).padding(.bottom, 12) }
+                    SongAuditionHomeStatus()
                     NowPlayingCard()
                         .frame(maxWidth: wide ? 640 : .infinity)
                         .padding(.horizontal, wide ? 48 : 20)
@@ -425,11 +426,13 @@ private struct CardProgress: View {
         let progress = engine.progress
         let phase = engine.moonPhaseID
         let discovered = progress.discoveredPhases(dimensionID).contains(phase)
-        let discovering = engine.nightClock.isNight && !discovered
+        let auditioning = engine.songAudition?.dimensionID == dimensionID
+        let discovering = !auditioning && engine.nightClock.isNight && !discovered
         let playing = active && st.playing
         // Nothing playing: "DIMENSION" and the Dimension's name (owner, 2026-11-05).
         let label = !playing ? "DIMENSION"
-            : (discovering ? "TONIGHT'S DISCOVERY" : (discovered && engine.nightClock.isNight ? "DISCOVERED TONIGHT" : "NOW PLAYING"))
+            : (auditioning ? "AUDITIONING"
+                : (discovering ? "TONIGHT'S DISCOVERY" : (discovered && engine.nightClock.isNight ? "DISCOVERED TONIGHT" : "NOW PLAYING")))
         let title = playing && !st.songTitle.isEmpty ? st.songTitle : dimensionName
         let fraction: Double, detail: String
         if discovering {

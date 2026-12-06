@@ -66,6 +66,7 @@ struct ConditionContext {
     // headphones and speakers). Off: songs play their parts and mix as written (day,
     // night and rain songs still change).
     bool adaptive = true;
+    bool playSectionsInOrder = false;  // audition a loop without adaptive section jumps
     bool raining = false;              // it is raining where the listener is (weather, when on; thunderstorms too)
     bool storming = false;             // a thunderstorm where the listener is (weather, when on)
     bool windy = false;                // windy where the listener is (weather, when on)

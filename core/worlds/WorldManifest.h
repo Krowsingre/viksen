@@ -21,6 +21,9 @@ struct WorldStem {
     // elevation: +90 above; distance in metres; width: angle between the stem's
     // left and right channels.
     float azimuthDeg = 0.0f, elevationDeg = 0.0f, distanceM = 1.5f, widthDeg = 60.0f;
+    // Optional additive edit rendered at the same level as the unmodified stem.
+    std::string tailEditFile;
+    double tailEditFromSeconds = 0.0;
 };
 
 struct WorldRule {
@@ -31,12 +34,19 @@ struct WorldRule {
     std::string label;         // short explanation for the UI
 };
 
+struct BreathingLoop {
+    double joinSeconds = 0.0;
+    double pickupSeconds = 0.0;
+    std::vector<std::string> tailStems;
+};
+
 struct WorldManifest {
     std::string id, name, artist, tier = "free";
     double tempo = 120.0;
     std::string key;
     double loopFromSeconds = 0.0;
     std::optional<double> loopToSeconds;  // nullopt = end of the stems
+    std::optional<BreathingLoop> breathingLoop;
     float fadeSeconds = 4.0f;
     // Musical grid for adaptive sections: bar 1 starts at barOffsetSeconds.
     int beatsPerBar = 4;

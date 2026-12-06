@@ -6,6 +6,48 @@
 #include "core/assets/ClipPreparation.h"
 
 namespace atmos::core {
+namespace {
+
+// Overdub a small, optional authored tail edit while leaving the source file,
+// rhythm, and all playback before the edit unchanged.
+class TailEditDecoder final : public StemDecoder {
+public:
+    TailEditDecoder(std::unique_ptr<StemDecoder> source, std::unique_ptr<StemDecoder> edit, int64_t start)
+        : source_(std::move(source)), edit_(std::move(edit)), start_(start) {}
+    double outputRate() const override { return source_->outputRate(); }
+    int64_t lengthFrames() const override { return std::max(source_->lengthFrames(), start_ + edit_->lengthFrames()); }
+
+    bool seek(int64_t frame) override {
+        pos_ = std::clamp<int64_t>(frame, 0, lengthFrames());
+        const bool ok = source_->seek(std::min(pos_, source_->lengthFrames()));
+        const bool editOk = edit_->seek(std::clamp<int64_t>(pos_ - start_, 0, edit_->lengthFrames()));
+        return ok && editOk;
+    }
+
+    int read(float* lr, int frames) override {
+        const int n = static_cast<int>(std::min<int64_t>(frames, lengthFrames() - pos_));
+        if (n <= 0) return 0;
+        const int original = static_cast<int>(std::clamp<int64_t>(source_->lengthFrames() - pos_, 0, n));
+        const int got = original > 0 ? source_->read(lr, original) : 0;
+        std::fill(lr + 2 * std::max(0, got), lr + 2 * n, 0.0f);
+        const int64_t first = std::max(pos_, start_);
+        const int64_t end = std::min(pos_ + n, start_ + edit_->lengthFrames());
+        if (first < end) {
+            scratch_.resize(static_cast<size_t>(end - first) * 2);
+            const int mixed = edit_->read(scratch_.data(), static_cast<int>(end - first));
+            for (int i = 0; i < 2 * mixed; ++i) lr[2 * (first - pos_) + i] += scratch_[static_cast<size_t>(i)];
+        }
+        pos_ += n;
+        return n;
+    }
+
+private:
+    std::unique_ptr<StemDecoder> source_, edit_;
+    int64_t start_, pos_ = 0;
+    std::vector<float> scratch_;
+};
+
+} // namespace
 
 LiveSession::LiveSession(double sampleRate, int maxBlockSize) { rebuild(sampleRate, maxBlockSize); }
 
@@ -164,6 +206,7 @@ bool LiveSession::startFeeder(int64_t fromFrame, std::string* error) {
     const int64_t loopEnd = world_->loopToSeconds ? static_cast<int64_t>(*world_->loopToSeconds * rate) : 0;
     planner_.reset();
     int64_t crossfade = 0;
+    const bool stopAtEnd = !world_->sections.empty() && dimension_ && dimension_->songs.size() > 1 && !hasLunarSongs();
     if (!world_->sections.empty()) {
         // Adaptive sections: jump points on the bar grid of the song.
         int64_t len = 0;
@@ -185,9 +228,20 @@ bool LiveSession::startFeeder(int64_t fromFrame, std::string* error) {
         planner_->setChoice(lastChoice_);
         // Multi-song Dimensions hand over at a song's end; lunar Dimensions instead loop the
         // current song (day track or tonight's song) until dusk or dawn changes it.
-        planner_->setStopAtSongEnd(dimension_ && dimension_->songs.size() > 1 && !hasLunarSongs());
+        planner_->setStopAtSongEnd(stopAtEnd);
     }
-    feeder_ = std::make_unique<WorldFeeder>(engine_->worldPlayer(), std::move(decoders), loopStart, loopEnd, planner_, crossfade);
+    std::optional<WorldFeeder::AuthoredJoin> join;
+    if (world_->breathingLoop && !stopAtEnd) {
+        const auto& b = *world_->breathingLoop;
+        uint32_t mask = 0;
+        for (const auto& id : b.tailStems) {
+            const int i = world_->stemIndex(id);
+            if (i >= 0) mask |= uint32_t{1} << i;
+        }
+        join = WorldFeeder::AuthoredJoin{static_cast<int64_t>(std::llround(b.joinSeconds * rate)),
+                                         static_cast<int64_t>(std::llround(b.pickupSeconds * rate)), mask};
+    }
+    feeder_ = std::make_unique<WorldFeeder>(engine_->worldPlayer(), std::move(decoders), loopStart, loopEnd, planner_, crossfade, join);
     if (planner_) {
         feeder_->enableTransitionFx(60.0 / std::max(1.0, world_->tempo));
         feeder_->setTransitionSpace(transitionSpace_);
@@ -238,18 +292,27 @@ bool LiveSession::loadSong(const WorldManifest& world, StemDecoderFactory factor
         unloadWorld();
         return false;
     }
+    int64_t frames = 0;
+    for (const auto& stem : probe) frames = std::max(frames, stem->lengthFrames());
+    worldSourceLength_ = static_cast<double>(frames) / sampleRate();
     return true;
 }
 
 StemDecoderFactory LiveSession::songFactory(int song) const {
-    std::vector<std::string> files;
-    for (const auto& st : dimension_->songs[static_cast<size_t>(song)].stems) files.push_back(st.file);
+    auto stems = dimension_->songs[static_cast<size_t>(song)].stems;
     StemFileDecoder decode = fileDecoder_;
-    return [files, decode](double rate, std::string& err) {
+    return [stems = std::move(stems), decode](double rate, std::string& err) {
         std::vector<std::unique_ptr<StemDecoder>> v;
-        for (const auto& f : files) {
-            auto d = decode(f, rate, err);
+        for (const auto& st : stems) {
+            auto d = decode(st.file, rate, err);
             if (!d) return std::vector<std::unique_ptr<StemDecoder>>{};
+            if (!st.tailEditFile.empty()) {
+                std::string optionalError;
+                auto edit = decode(st.tailEditFile, rate, optionalError);
+                // Local builds/older packs can still play the original stem if they do not have the edit.
+                if (edit) d = std::make_unique<TailEditDecoder>(
+                    std::move(d), std::move(edit), static_cast<int64_t>(std::llround(st.tailEditFromSeconds * rate)));
+            }
             v.push_back(std::move(d));
         }
         return v;
@@ -267,6 +330,20 @@ bool LiveSession::loadDimension(const DimensionManifest& d, StemFileDecoder deco
     if (!loadSong(d.songs[static_cast<size_t>(first)], songFactory(first), error)) return false;
     dimension_ = d;            // loadSong's failure path clears it; success keeps it
     return true;
+}
+
+bool LiveSession::loadDimensionAudition(const DimensionManifest& dimension, const std::string& songID,
+                                        StemFileDecoder decode, std::string* error) {
+    const auto selected = std::find_if(dimension.songs.begin(), dimension.songs.end(), [&](const auto& s) {
+        return s.id == songID && !s.stems.empty();
+    });
+    if (selected == dimension.songs.end()) {
+        if (error) *error = "This song's audio is not available on this device.";
+        return false;
+    }
+    auto audition = dimension;
+    audition.songs = {*selected};
+    return loadDimension(audition, std::move(decode), error);
 }
 
 // Lunar Dimensions (owner, 2026-11-04): by day the Dimension plays its day track (its
@@ -400,6 +477,7 @@ void LiveSession::unloadWorld() {
     stopFeeder();
     for (int i = 0; i < WorldStreamPlayer::kMaxStems; ++i) engine_->worldPlayer().setStemGain(i, 0.0f);
     world_.reset();
+    worldSourceLength_ = 0.0;
     worldAuthored_.reset();
     worldFactory_ = nullptr;
     director_.reset();
@@ -517,6 +595,14 @@ void LiveSession::resetWorldStemPositions() {
         const auto& a = worldAuthored_->stems[i];
         setWorldStemPosition(static_cast<int>(i), a.azimuthDeg, a.elevationDeg, a.distanceM);
     }
+}
+
+double LiveSession::loopPreviewStart(double leadSeconds) const {
+    if (!world_ || !worldFactory_) return 0.0;
+    const double length = worldSourceLength_;
+    const double end = std::min(world_->loopToSeconds.value_or(length), length);
+    const double join = world_->breathingLoop ? std::min(world_->breathingLoop->joinSeconds, end) : end;
+    return std::max(world_->loopFromSeconds, join - std::max(0.0, leadSeconds));
 }
 
 WorldStatus LiveSession::worldStatus() const {

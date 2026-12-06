@@ -147,6 +147,9 @@ public:
     // Dimension folder) at the engine rate.
     using StemFileDecoder = std::function<std::unique_ptr<StemDecoder>(const std::string& file, double rate, std::string& error)>;
     bool loadDimension(const DimensionManifest& dimension, StemFileDecoder decode, std::string* error = nullptr);
+    // A single-song snapshot for auditioning; never changes the original resolver or manifest.
+    bool loadDimensionAudition(const DimensionManifest& dimension, const std::string& songID,
+                               StemFileDecoder decode, std::string* error = nullptr);
     void unloadWorld();
     void startWorld(bool quickFade = false);  // fades in (quick: 150 ms, for transport play)
     void stopWorld(bool quickFade = false);   // fades out, then stops streaming (position kept)
@@ -156,6 +159,8 @@ public:
     // Call regularly (e.g. 30 Hz): advances rule fades and the lifecycle.
     void updateWorld(double dtSeconds, const ConditionContext& context);
     WorldStatus worldStatus() const;
+    // At least zero; honors the authored loop end (or the real stem duration).
+    double loopPreviewStart(double leadSeconds) const;
     // 3D headphone rendering of the World's stems (kept across rebuilds).
     void setWorldSpatialEnabled(bool on);
     bool worldSpatialEnabled() const { return worldSpatial_; }
@@ -213,6 +218,7 @@ private:
     std::unique_ptr<WorldDirector> director_;
     std::unique_ptr<WorldLifecycle> lifecycle_;
     int64_t resumeFrame_ = 0;
+    double worldSourceLength_ = 0.0;
     bool worldSpatial_ = true;
     SessionRecorder recorder_;
     bool recordingInterrupted_ = false;

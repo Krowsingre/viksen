@@ -1,6 +1,7 @@
 #include "core/worlds/WorldFeeder.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 
@@ -18,9 +19,9 @@ int ClipStemDecoder::read(float* lr, int frames) {
 
 WorldFeeder::WorldFeeder(WorldStreamPlayer& player, std::vector<std::unique_ptr<StemDecoder>> decoders,
                          int64_t loopStart, int64_t loopEnd, std::shared_ptr<SectionPlanner> planner,
-                         int64_t crossfadeFrames)
+                         int64_t crossfadeFrames, std::optional<AuthoredJoin> join)
     : player_(player), decoders_(std::move(decoders)), planner_(std::move(planner)),
-      crossfade_(std::max<int64_t>(0, crossfadeFrames)) {
+      crossfade_(std::max<int64_t>(0, crossfadeFrames)), join_(join) {
     // Stems may differ in length (e.g. a stem without a tail): play to the end of
     // the longest; shorter stems simply run out into silence.
     int64_t len = 0;
@@ -28,6 +29,8 @@ WorldFeeder::WorldFeeder(WorldStreamPlayer& player, std::vector<std::unique_ptr<
     if (!decoders_.empty()) rate_ = decoders_.front()->outputRate();
     loopEnd_ = std::clamp<int64_t>(loopEnd <= 0 ? len : loopEnd, 1, std::max<int64_t>(1, len));
     loopStart_ = std::clamp<int64_t>(loopStart, 0, loopEnd_ - 1);
+    if (join_ && (join_->pickup < loopStart_ || join_->at - join_->pickup <= 1 || join_->at >= loopEnd_))
+        join_.reset();
     player_.setStemCount(static_cast<int>(decoders_.size()));
 }
 
@@ -102,7 +105,14 @@ void WorldFeeder::run() {
     uint64_t written = 0;
     int64_t buffered = 0;
     const int64_t activateAfter = static_cast<int64_t>(rate_ * 0.5);
-    auto boundaryAfter = [&](int64_t p) { return planner_ ? std::min(planner_->nextBoundary(p), loopEnd_) : loopEnd_; };
+    auto boundaryAfter = [&](int64_t p) {
+        const int64_t ordinary = planner_ ? std::min(planner_->nextBoundary(p), loopEnd_) : loopEnd_;
+        return join_ && p < join_->at ? std::min(ordinary, join_->at) : ordinary;
+    };
+    auto ramp = [](int64_t frame, double frames) {
+        constexpr double pi = 3.141592653589793;
+        return static_cast<float>(.5 - .5 * std::cos(pi * std::clamp(static_cast<double>(frame) / frames, 0.0, 1.0)));
+    };
     int64_t boundary = boundaryAfter(pos);
     auto waitForRoom = [&](int frames) {
         while (running_.load() && player_.writableFrames() < frames) std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -123,6 +133,66 @@ void WorldFeeder::run() {
         buffered += n;
         if (!player_.active() && buffered >= activateAfter) player_.setActive(true);
         if (pos < boundary) continue;
+
+        if (join_ && pos == join_->at) {
+            // Only the authored tonal stems carry a long decay. Other stems clear
+            // during the short pickup fade, and no generic loop FX is applied.
+            const int64_t over = std::min({loopEnd_ - pos, join_->at - join_->pickup - 1,
+                                           static_cast<int64_t>(rate_ * 8.0)});
+            std::vector<std::vector<float>> decay(stems);
+            const double rise = std::max(1.0, rate_ * .26);
+            const double settle = std::max(1.0, rate_ * 1.9);
+            constexpr float settledGain = 0.7717915f; // -2.25 dB, as auditioned
+            for (size_t s = 0; s < stems; ++s) {
+                const int64_t frames = (join_->tailMask & (uint32_t{1} << s)) != 0
+                    ? over : std::min<int64_t>(over, static_cast<int64_t>(std::ceil(rise)));
+                decay[s].resize(static_cast<size_t>(frames) * 2, 0.0f);
+                int64_t read = 0;
+                while (read < frames) {
+                    const int request = static_cast<int>(std::min<int64_t>(frames - read, kChunk));
+                    const int got = decoders_[s]->read(decay[s].data() + 2 * read, request);
+                    if (got <= 0) break;
+                    read += got;
+                }
+                decoders_[s]->seek(join_->pickup);
+            }
+            noteSegment(written, join_->pickup);
+            std::array<float, kChunk> pickupGain, tonalGain;
+            for (int64_t off = 0; off < over && running_.load(); off += kChunk) {
+                const int part = static_cast<int>(std::min<int64_t>(kChunk, over - off));
+                if (!waitForRoom(part)) break;
+                for (int i = 0; i < part; ++i) {
+                    const auto k = static_cast<size_t>(i);
+                    pickupGain[k] = ramp(off + i, rise);
+                    tonalGain[k] = 1.0f + (settledGain - 1.0f) * ramp(off + i, settle);
+                }
+                for (size_t s = 0; s < stems; ++s) {
+                    const int got = decoders_[s]->read(buf.data(), part);
+                    if (got < part) std::fill(buf.begin() + 2 * std::max(0, got), buf.begin() + 2 * part, 0.0f);
+                    const bool tonal = (join_->tailMask & (uint32_t{1} << s)) != 0;
+                    for (int i = 0; i < part; ++i) {
+                        const int64_t f = off + i;
+                        const float in = pickupGain[static_cast<size_t>(i)];
+                        const float out = tonal ? tonalGain[static_cast<size_t>(i)] : 1.0f - in;
+                        for (int c = 0; c < 2; ++c) {
+                            const size_t k = static_cast<size_t>(2 * f + c);
+                            buf[static_cast<size_t>(2 * i + c)] = buf[static_cast<size_t>(2 * i + c)] * in
+                                + (k < decay[s].size() ? decay[s][k] * out : 0.0f);
+                        }
+                    }
+                    addWash(buf.data(), part);
+                    player_.write(static_cast<int>(s), buf.data(), part);
+                }
+                written += static_cast<uint64_t>(part);
+                buffered += part;
+                washPos += static_cast<size_t>(part);
+                if (!player_.active() && buffered >= activateAfter) player_.setActive(true);
+            }
+            pos = join_->pickup + over;
+            boundary = boundaryAfter(pos);
+            jumps_.fetch_add(1);
+            continue;
+        }
 
         // ---- boundary: carry on, or jump (crossfaded) to another part of the song.
         const int64_t to = planner_ ? planner_->decide(pos) : (pos >= loopEnd_ ? loopStart_ : pos);
