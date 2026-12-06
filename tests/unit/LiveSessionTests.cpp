@@ -2,6 +2,7 @@
 #include <thread>
 
 #include "core/session/LiveSession.h"
+#include "core/worlds/OrganicSpatial.h"
 #include "engine/rendering/OfflineRenderer.h"
 #include "tests/TestHarness.h"
 #include "tests/TestUtil.h"
@@ -139,4 +140,107 @@ TEST_CASE("session/tail edit extends only its stem and keeps its source position
     CHECK_NEAR(s.worldStatus().lengthSeconds, 3.0, 1e-6);
     CHECK(s.worldStatus().positionSeconds > 2.8);
     CHECK_NEAR(test::peakOf(l.data(), blockSize), 0.07f, 0.012f);
+}
+
+TEST_CASE("session/organic spatial comparison responds to phrasing without moving anchors") {
+    using namespace atmos::core;
+    const MotionPose base{-40.0f, 0.0f, 1.6f, 40.0f};
+    for (const auto name : {"lead-vocals", "bass", "drums", "unknown-stem"}) {
+        const auto role = spatialMotionRole(name);
+        CHECK(role == MotionRole::Anchor || role == MotionRole::Lead);
+        const auto result = moveSpatialPose(base, role, 1);
+        CHECK(result.azimuth == base.azimuth && result.width == base.width);
+    }
+    CHECK(spatialPhraseWindow(20, 0, 40) > spatialPhraseWindow(0, 0, 40));
+    CHECK(spatialMotionRole("track-02", "Warm Keys") == MotionRole::Pad);
+    CHECK(spatialMotionRole("track-04", "Backing Vocals") == MotionRole::Reply);
+    CHECK(spatialMotionRole("pad", "Binaural Pad") == MotionRole::Anchor);
+    CHECK(spatialMotionRole("track-05", "Unidentified") == MotionRole::Anchor);
+    const auto reply = spatialMotionRole("backing-vocals");
+    CHECK(spatialMotionTarget(reply, 0.03f, 0.0f, 1) > spatialMotionTarget(reply, 0.03f, 0.1f, 1));
+    CHECK(spatialMotionTarget(MotionRole::Pad, 0.0f, 0.0f, 1) == 0);
+    CHECK(easeSpatialMotion(0, 1, .012, true) < .02f); // a transient can't make a jump
+    const auto pad = moveSpatialPose(base, MotionRole::Pad, 1);
+    CHECK_NEAR(pad.azimuth, -52, 1e-5);
+    CHECK_NEAR(pad.width, 56, 1e-5);
+    CHECK_NEAR(pad.distance, base.distance, 1e-8);
+}
+
+TEST_CASE("session/organic spatial is audition-only and switches without restarting playback") {
+    constexpr int rate = 48000, block = 512;
+    LiveSession s(rate, block);
+    DimensionManifest d;
+    d.id = "demo";
+    WorldManifest w;
+    w.id = "demo/storm";
+    w.fadeSeconds = 0.1f;
+    w.stems.resize(2);
+    w.stems[0].id = "lead-vocals"; w.stems[0].file = "lead";
+    w.stems[1].id = "synth"; w.stems[1].file = "pad";
+    w.stems[1].azimuthDeg = -40; w.stems[1].widthDeg = 40;
+    d.songs = {w};
+    auto tone = std::make_shared<const AudioClip>(test::makeSine(rate, rate * 14, 190, 0.16f));
+    auto decode = [&](const std::string&, double, std::string&) {
+        return std::make_unique<ClipStemDecoder>(tone);
+    };
+    std::vector<float> l(block), r(block);
+    float* out[] = {l.data(), r.data()};
+    auto advance = [&](int blocks) {
+        for (int i = 0; i < blocks; ++i) {
+            for (int tries = 0; s.engine().worldPlayer().readableFrames() < block && tries < 500; ++tries)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            s.engine().process(nullptr, 0, out, 2, block);
+            s.updateWorld(static_cast<double>(block) / rate, {});
+        }
+    };
+
+    REQUIRE(s.loadDimension(d, decode));
+    s.startWorld(true);
+    s.setAuditionOrganicSpatial(true);   // Cannot affect the normal Dimension path.
+    advance(72);
+    CHECK_NEAR(s.worldStatus().stems[1].widthDeg, 40.0, 1e-6);
+
+    REQUIRE(s.loadDimensionAudition(d, w.id, decode));
+    s.startWorld(true);
+    advance(64);
+    CHECK_NEAR(s.worldStatus().stems[1].widthDeg, 40.0, 1e-6);
+    const auto pos = s.worldStatus().positionSeconds;
+    s.setAuditionOrganicSpatial(true);
+    advance(180);
+    const auto moving = s.worldStatus();
+    CHECK(moving.positionSeconds > pos + 1.0);
+    CHECK_NEAR(moving.stems[0].azimuthDeg, 0.0, 1e-6);
+    CHECK_NEAR(moving.stems[0].widthDeg, 60.0, 1e-6);
+    CHECK(moving.stems[1].widthDeg > 45.0f && moving.stems[1].azimuthDeg < -44.0f);
+    CHECK_NEAR(moving.stems[1].gainDb, 0.0, 1e-6);
+
+    s.setAuditionOrganicSpatial(false);
+    advance(300);
+    CHECK(s.worldStatus().positionSeconds > moving.positionSeconds + 2.0);
+    CHECK_NEAR(s.worldStatus().stems[1].widthDeg, 40.0, 0.1);
+}
+
+TEST_CASE("session/organic audition works on a different Dimension without any opt-in flag") {
+    constexpr int rate = 48000, block = 512;
+    LiveSession s(rate, block);
+    auto j = Json::parse(R"({"format":"atmos.world","id":"fresh","name":"Fresh Dimension","fadeSeconds":0.1,
+                             "stems":[{"id":"track-02","file":"track-02.wav","title":"Warm Keys",
+                                       "spatial":{"width":40}}]})");
+    const auto d = parseDimension(j);
+    REQUIRE(d);
+    auto tone = std::make_shared<const AudioClip>(test::makeSine(rate, rate * 8, 170, 0.16f));
+    auto decode = [&](const std::string&, double, std::string&) { return std::make_unique<ClipStemDecoder>(tone); };
+    REQUIRE(s.loadDimensionAudition(*d, "fresh", decode));
+    s.setAuditionOrganicSpatial(true);
+    s.startWorld(true);
+    float l[block]{}, r[block]{};
+    float* out[] = {l,r};
+    for (int i = 0; i < 190; ++i) {
+        for (int tries = 0; s.engine().worldPlayer().readableFrames() < block && tries < 500; ++tries)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        s.engine().process(nullptr, 0, out, 2, block);
+        s.updateWorld(static_cast<double>(block) / rate, {});
+    }
+    REQUIRE(s.worldStatus().stems.size() == 1);
+    CHECK(s.worldStatus().stems[0].widthDeg > 45.0f);
 }

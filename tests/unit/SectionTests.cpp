@@ -183,7 +183,11 @@ TEST_CASE("worlds/built-in Dimensions parse; sections stay inside their songs") 
         {"viksen/what-was-once", 309.29},
         {"viksen/the-first-stirring", 309.57},
         {"viksen/against-the-gathering-dark", 309.29},
-        {"viksen/sanctuary-in-storm", 340.0}};
+        {"viksen/sanctuary-in-storm", 340.0},
+        {"viksen/the-dawn-before", 259.248},
+        {"viksen/viksen-down", 296.55},
+        {"viksen/full-moon-intensity", 249.24},
+        {"viksen/full-moon-intensity-rising-supermoon", 309.648}};
     int songs = 0;
     for (const auto& dir : fs::directory_iterator(root)) {
         std::ifstream in(dir.path() / "world.json");
@@ -210,7 +214,7 @@ TEST_CASE("worlds/built-in Dimensions parse; sections stay inside their songs") 
             ++songs;
         }
     }
-    CHECK(songs == 11);   // Viksen (7) + The Shatter Gardens (4); The Depths Have Spoken is held out
+    CHECK(songs == 15);   // Viksen (11) + The Shatter Gardens (4); The Depths Have Spoken is held out
 }
 
 namespace {
@@ -697,4 +701,32 @@ TEST_CASE("session/a moon event's hidden song plays first while the event is on"
     CHECK(songAt({"supermoon"}, true) == "Moonrise");             // the event wins over the weather
     CHECK(songAt({"blueMoon", "supermoon"}, false) == "Moonrise"); // the first event with a song
     CHECK(songAt({"blueMoon"}, true) == "Song B");             // no song for this event: the weather song
+}
+
+TEST_CASE("worlds/Viksen Full Moon and Rising Supermoon route as separate songs") {
+    namespace fs = std::filesystem;
+    std::ifstream input(fs::path(ATMOS_SOURCE_DIR) / "apps/ios/Viksen/Resources/Worlds/viksen/world.json");
+    REQUIRE(input.good());
+    const auto d = parseDimension(Json::parse(input));
+    REQUIRE(d);
+    LiveSession session(48000, 256);
+    auto tone = std::make_shared<const AudioClip>(test::makeSine(48000, 48000, 220));
+    auto decode = [&](const std::string&, double, std::string&) { return std::make_unique<ClipStemDecoder>(tone); };
+    ConditionContext ctx;
+    ctx.night = true;
+    ctx.lunar.emplace();
+    ctx.lunar->phase = MoonPhaseName::Full;
+    session.updateWorld(0.0, ctx);
+    REQUIRE(session.loadDimension(*d, decode));
+    CHECK(session.worldStatus().songTitle == "Full-Moon Intensity");
+    CHECK(session.worldStatus().stems.size() == 10);
+    ctx.moonEvents = {"supermoon"};
+    session.updateWorld(0.0, ctx);
+    REQUIRE(session.loadDimension(*d, decode));
+    CHECK(session.worldStatus().songTitle == "Full-Moon Intensity");
+    ctx.moonEvents = {"risingSupermoon", "supermoon"};
+    session.updateWorld(0.0, ctx);
+    REQUIRE(session.loadDimension(*d, decode));
+    CHECK(session.worldStatus().songTitle == "Full-Moon Intensity (Rising Supermoon)");
+    CHECK(session.worldStatus().stems.size() == 12);
 }

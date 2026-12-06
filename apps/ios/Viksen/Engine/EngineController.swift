@@ -36,6 +36,7 @@ final class EngineController {
         let adaptive = phones ? adaptiveOnHeadphones : adaptiveOnSpeaker
         if bridge.adaptive != adaptive { bridge.adaptive = adaptive }
         let spatial = phones ? dimension3D : spatialOnSpeaker
+        if songAudition != nil { bridge.setAuditionOrganicSpatial(phones && spatial && auditionOrganicSpatial) }
         guard force || spatial != appliedSpatial else { return }
         appliedSpatial = spatial
         bridge.setDimensionSpatialEnabled(spatial)
@@ -500,6 +501,15 @@ final class EngineController {
     }
 
     private(set) var songAudition: SongAudition?
+    // One TestFlight setting shared by every audition, never by normal playback.
+    var auditionOrganicSpatial = EngineController.allowsSongAudition && UserDefaults.standard.bool(forKey: "test.organicSpatial") {
+        didSet {
+            guard Self.allowsSongAudition else { return }
+            UserDefaults.standard.set(auditionOrganicSpatial, forKey: "test.organicSpatial")
+            applySpatial()
+        }
+    }
+    var canHearOrganicSpatial: Bool { onHeadphones && dimension3D }
     private var preAuditionDimensionID: String?
 
     func auditionSongs(in world: AtmosWorldInfo) -> [AuditionSong] {

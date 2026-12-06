@@ -37,6 +37,8 @@ public:
     bool active() const noexcept { return active_.load(std::memory_order_relaxed); }
     void setStemGain(int stem, float linear) noexcept;
     float stemPeak(int stem) const noexcept;
+    float stemSpatialRms(int stem) const noexcept;
+    void setMeasureSpatialRms(bool enabled) noexcept { measureSpatialRms_.store(enabled, std::memory_order_relaxed); }
 
     // ---- 3D (headphone) rendering: each stem's left and right become two
     // sources around its position; head tracking rotates the whole scene.
@@ -66,6 +68,7 @@ private:
         std::atomic<uint64_t> flushTo{0};      // read position to jump to on flush
         SmoothedParameter gain{1.0f};
         std::atomic<float> peak{0.0f};
+        std::atomic<float> spatialRms{0.0f};
         std::atomic<float> az{0.0f}, el{0.0f}, dist{1.5f}, width{60.0f};
         std::unique_ptr<SpatialRenderer> left, right;
     };
@@ -81,6 +84,7 @@ private:
     std::atomic<uint64_t> played_{0};
 
     std::atomic<bool> spatialOn_{false};
+    std::atomic<bool> measureSpatialRms_{false};
     SmoothedParameter spatialMix_{0.0f};
     std::atomic<float> listenerYaw_{0.0f};
     bool hrtf_ = false;

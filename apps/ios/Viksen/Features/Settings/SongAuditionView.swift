@@ -16,6 +16,7 @@ struct SongAuditionView: View {
     private var song: EngineController.AuditionSong? { songs.first { $0.id == songID } }
 
     var body: some View {
+        @Bindable var engine = engine
         Group {
             if EngineController.allowsSongAudition {
                 List {
@@ -67,6 +68,20 @@ struct SongAuditionView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 5)
                             .accessibilityElement(children: .combine)
+                        }
+                    }
+
+                    if !dimensions.isEmpty {
+                        Section("Spatial mix") {
+                            Picker("Spatial mix", selection: $engine.auditionOrganicSpatial) {
+                                Text("Fixed").tag(false)
+                                Text("Organic").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            Text(engine.canHearOrganicSpatial
+                                 ? "Applies to every song in Song Audition. Switch while playing."
+                                 : "Connect headphones and enable 3D audio to hear the difference.")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
 
@@ -136,6 +151,7 @@ struct SongAuditionView: View {
         dimensionID = id
         songID = songs.first?.id
     }
+
 }
 
 private struct AuditionChoiceRow: View {
