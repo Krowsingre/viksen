@@ -13,6 +13,7 @@ name: iPhone → TestFlight
 on:
   workflow_dispatch:        # Actions tab → "iPhone → TestFlight" → Run workflow
   push:
+    branches: ['testflight/song-audition-20261206']
     tags: ['ios-v*']        # or push a tag such as ios-v0.1.0
 
 concurrency:
