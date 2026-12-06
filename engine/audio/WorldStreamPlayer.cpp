@@ -25,6 +25,7 @@ void WorldStreamPlayer::prepare(double sampleRate, int maxBlockSize, int ringFra
         s.flushTo.store(0);
         s.gain.prepare(sampleRate, 0.05);
         s.peak.store(0.0f);
+        s.spatialRms.store(0.0f);
         s.left = makeBinauralRenderer(sampleRate, maxBlockSize);
         s.right = makeBinauralRenderer(sampleRate, maxBlockSize);
     }
@@ -51,6 +52,10 @@ void WorldStreamPlayer::setStemPosition(int stem, float az, float el, float dist
 
 float WorldStreamPlayer::stemPeak(int stem) const noexcept {
     return stem >= 0 && stem < kMaxStems ? stems_[static_cast<size_t>(stem)].peak.load(std::memory_order_relaxed) : 0.0f;
+}
+
+float WorldStreamPlayer::stemSpatialRms(int stem) const noexcept {
+    return stem >= 0 && stem < kMaxStems ? stems_[static_cast<size_t>(stem)].spatialRms.load(std::memory_order_relaxed) : 0.0f;
 }
 
 int WorldStreamPlayer::writableFrames() const noexcept {
@@ -112,7 +117,13 @@ void WorldStreamPlayer::processAdd(AudioBuffer& out, int numFrames) noexcept {
         played_.store(0, std::memory_order_relaxed);
     }
 
+    const bool measure = measureSpatialRms_.load(std::memory_order_relaxed);
+    auto clearSpatialRms = [&] {
+        if (measure)
+            for (int i = 0; i < n; ++i) stems_[static_cast<size_t>(i)].spatialRms.store(0.0f, std::memory_order_relaxed);
+    };
     if (!active() || n == 0 || out.numChannels() < 2) {
+        clearSpatialRms();
         for (int i = 0; i < n; ++i) for (int f = 0; f < numFrames; ++f) stems_[static_cast<size_t>(i)].gain.next();
         spatialMix_.beginBlock();
         for (int f = 0; f < numFrames; ++f) spatialMix_.next();
@@ -124,6 +135,7 @@ void WorldStreamPlayer::processAdd(AudioBuffer& out, int numFrames) noexcept {
         const Stem& s = stems_[static_cast<size_t>(i)];
         if (s.written.load(std::memory_order_acquire) - s.read.load(std::memory_order_relaxed) < static_cast<uint64_t>(numFrames)) {
             underruns_.fetch_add(1, std::memory_order_relaxed);
+            clearSpatialRms();
             for (int k = 0; k < n; ++k) for (int f = 0; f < numFrames; ++f) stems_[static_cast<size_t>(k)].gain.next();
             spatialMix_.beginBlock();
             for (int f = 0; f < numFrames; ++f) spatialMix_.next();
@@ -163,6 +175,14 @@ void WorldStreamPlayer::processAdd(AudioBuffer& out, int numFrames) noexcept {
         }
         s.read.store(r, std::memory_order_release);
         s.peak.store(peak, std::memory_order_relaxed);
+        if (measure && numFrames > 0) {
+            // Read the audible stem before spatial processing, using a sparse meter.
+            // The audio samples, gain and route are not modified by this analysis.
+            float energy = 0.0f;
+            for (int f = 0; f < numFrames; f += 8) energy += SL[f] * SL[f] + SR[f] * SR[f];
+            const auto count = static_cast<float>((numFrames + 7) / 8);
+            s.spatialRms.store(std::sqrt(energy / (2.0f * count)), std::memory_order_relaxed);
+        }
         if (anyDirect)
             for (int f = 0; f < numFrames; ++f) { L[f] += (1.0f - w[f]) * SL[f]; R[f] += (1.0f - w[f]) * SR[f]; }
         if (anySpatial) {

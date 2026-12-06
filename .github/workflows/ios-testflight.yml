@@ -20,7 +20,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  engine-tests:
+    name: Engine tests (Linux release gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Steam Audio SDK (pinned, checksum-verified)
+        run: ./tools/fetch_steam_audio.sh
+      - name: Configure engine tests
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DATMOS_WARNINGS_AS_ERRORS=ON
+      - name: Build engine tests
+        run: cmake --build build --config Release --parallel
+      - name: Run engine tests
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
   testflight:
+    needs: engine-tests
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -193,6 +208,45 @@ jobs:
           app=$(ls -d "$RUNNER_TEMP/Viksen.xcarchive/Products/Applications/"*.app | head -1)
           codesign -d --entitlements - "$app" 2>/dev/null || codesign -d --entitlements :- "$app"
           if codesign -d --entitlements - "$app" 2>/dev/null | grep -q weatherkit; then echo "WeatherKit entitlement: present"; else echo "::warning::WeatherKit entitlement missing from the signed app"; fi
+
+      - name: Verify bundled soundtrack in the signed archive
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          source = Path("apps/ios/Viksen/Resources/Worlds/viksen")
+          archive = Path(os.environ["RUNNER_TEMP"]) / "Viksen.xcarchive" / "Products" / "Applications"
+          manifests = list(archive.glob("*.app/Worlds/viksen/world.json"))
+          if len(manifests) != 1:
+              raise SystemExit("Expected exactly one Viksen soundtrack manifest in the signed archive")
+          original_manifest = (source / "world.json").read_bytes()
+          if manifests[0].read_bytes() != original_manifest:
+              raise SystemExit("The archived soundtrack manifest differs from the checked-out manifest")
+          bundled = manifests[0].parent
+          files = set()
+          for song in json.loads(original_manifest)["songs"]:
+              for stem in song.get("stems", []):
+                  files.add(stem["file"])
+                  if stem.get("tailEdit"):
+                      files.add(stem["tailEdit"]["file"])
+          if not files:
+              raise SystemExit("The Viksen soundtrack manifest contains no bundled stems")
+          def digest(path):
+              h = hashlib.sha256()
+              with path.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.digest()
+          for name in sorted(files):
+              if not (source / name).is_file() or not (bundled / name).is_file():
+                  raise SystemExit(f"Missing soundtrack asset: {name}")
+              if digest(source / name) != digest(bundled / name):
+                  raise SystemExit(f"Soundtrack asset differs in signed archive: {name}")
+          print(f"Verified {len(files)} soundtrack assets and the Viksen manifest in the signed archive")
+          PY
 
       - name: Export and upload to App Store Connect
         working-directory: apps/ios
