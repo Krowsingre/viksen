@@ -33,6 +33,11 @@ constexpr int kMaxBlock = atmos::ios::IOSAudioIO::kMaxFramesPerSlice;
 constexpr int kMaxBlock = 8192;   // MiniaudioHost's largest period
 #endif
 
+@interface AtmosEngineBridge (DimensionLoading)
+- (BOOL)loadDimension:(NSString *)worldID audioFiles:(nullable NSDictionary<NSString *, NSURL *> *)files
+           pinnedSong:(nullable NSString *)songID error:(NSError **)error;
+@end
+
 @implementation AtmosWorldInfo
 - (instancetype)init {
     if ((self = [super init])) { _worldID = @""; _name = @""; _artist = @""; _musicalKey = @""; _tier = @"free"; _songCount = 1; _songTitles = @[]; _album = @""; _albumLink = @""; }
@@ -407,6 +412,7 @@ static bool validBus(AtmosBusId bus) { return bus >= 0 && bus < atmos::kNumBuses
         ctx.dusk = self.dusk;
         for (NSString *ev in self.moonEvents) ctx.moonEvents.push_back(std::string(ev.UTF8String ?: ""));
         ctx.adaptive = self.adaptive;
+        ctx.playSectionsInOrder = self.auditionLoopCheck;
         _session->updateWorld(dt, ctx);
     }
     const atmos::EngineMeters m = engine.meters();
@@ -510,7 +516,53 @@ static bool validBus(AtmosBusId bus) { return bus >= 0 && bus < atmos::kNumBuses
     return out;
 }
 
+- (NSArray<NSDictionary<NSString *, id> *> *)auditionSongsForWorld:(NSString *)worldID
+                                                       audioFiles:(NSDictionary<NSString *, NSURL *> *)files {
+    NSURL *folder = folderForWorld(worldID);
+    const auto w = readWorld(folder, nullptr);
+    NSMutableArray<NSDictionary<NSString *, id> *> *out = [NSMutableArray array];
+    if (!w) return out;
+    for (const auto &song : w->songs) {
+        if (song.stems.empty()) continue;
+        bool complete = true;
+        for (const auto &stem : song.stems) {
+            NSString *name = @(stem.file.c_str());
+            NSURL *url = files[name] ?: [folder URLByAppendingPathComponent:name];
+            if (![[NSFileManager defaultManager] fileExistsAtPath:url.path]) { complete = false; break; }
+        }
+        if (!complete) continue;
+        NSString *role = @"Daytime";
+        using Plays = atmos::core::WorldManifest::Plays;
+        switch (song.plays) {
+            case Plays::Day: break;
+            case Plays::Night: role = @"Night"; break;
+            case Plays::Rain: role = @"Rain"; break;
+            case Plays::Storm: role = @"Thunderstorm"; break;
+            case Plays::Wind: role = @"Wind"; break;
+            case Plays::Cloudy: role = @"Cloudy"; break;
+            case Plays::Snow: role = @"Snow"; break;
+            case Plays::Fog: role = @"Fog"; break;
+            case Plays::Dawn: role = @"Dawn"; break;
+            case Plays::Dusk: role = @"Dusk"; break;
+            case Plays::Secret: role = @"Secret"; break;
+        }
+        [out addObject:@{@"id": @(song.id.c_str()), @"title": @(song.name.c_str()), @"role": role,
+                          @"lunarPhase": song.lunarPhase ? @(atmos::core::moonPhaseId(*song.lunarPhase)) : @""}];
+    }
+    return out;
+}
+
 - (BOOL)loadWorld:(NSString *)worldID audioFiles:(NSDictionary<NSString *, NSURL *> *)files error:(NSError **)error {
+    return [self loadDimension:worldID audioFiles:files pinnedSong:nil error:error];
+}
+
+- (BOOL)loadAuditionSong:(NSString *)songID world:(NSString *)worldID
+             audioFiles:(NSDictionary<NSString *, NSURL *> *)files error:(NSError **)error {
+    return [self loadDimension:worldID audioFiles:files pinnedSong:songID error:error];
+}
+
+- (BOOL)loadDimension:(NSString *)worldID audioFiles:(NSDictionary<NSString *, NSURL *> *)files
+           pinnedSong:(NSString *)songID error:(NSError **)error {
     NSURL *folder = folderForWorld(worldID);
     std::string err;
     auto w = readWorld(folder, &err);
@@ -523,24 +575,33 @@ static bool validBus(AtmosBusId bus) { return bus >= 0 && bus < atmos::kNumBuses
     // Keep only the songs whose every stem is on this device (tracks download one by one).
     std::vector<atmos::core::WorldManifest> present;
     for (const auto &song : w->songs) {
+        if (songID && ![songID isEqualToString:@(song.id.c_str())]) continue;
         bool all = true;
         for (const auto &st : song.stems)
             if (![[NSFileManager defaultManager] fileExistsAtPath:urlFor(st.file).path]) { all = false; break; }
         if (all) present.push_back(song);
     }
     if (present.empty()) {
-        if (error) *error = makeError("Download a track of this Dimension first.");
+        if (error) *error = makeError(songID ? "This song's audio is not available on this device."
+                                             : "Download a track of this Dimension first.");
         return NO;
     }
     w->songs = std::move(present);
     atmos::core::LiveSession::StemFileDecoder decode = [urlFor](const std::string &f, double rate, std::string &e) {
         return atmos::ios::makeStemDecoder(urlFor(f), rate, e);
     };
-    if (!_session->loadDimension(*w, decode, &err)) { if (error) *error = makeError(err); return NO; }
+    const bool loaded = songID
+        ? _session->loadDimensionAudition(*w, songID.UTF8String ?: "", decode, &err)
+        : _session->loadDimension(*w, decode, &err);
+    if (!loaded) { if (error) *error = makeError(err); return NO; }
     return YES;
 }
 
 - (void)startWorld { _session->startWorld(); }
+- (void)startAuditionNearLoop:(BOOL)nearLoop {
+    _session->seekWorld(nearLoop ? _session->loopPreviewStart(15.0) : 0.0);
+    _session->startWorld(true);
+}
 - (void)stopWorld { _session->stopWorld(); }
 - (void)unloadWorld { _session->unloadWorld(); }
 - (void)setExerciseIntensity:(double)intensity { _intensity = intensity; }

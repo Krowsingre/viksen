@@ -18,10 +18,28 @@ struct DiagnosticsView: View {
             } footer: {
                 Text("The log records app events (audio start/stop, route changes, errors, dropouts). It never contains audio, health data, location or your files, and it stays on this \(Platform.deviceNoun) unless you share it.")
             }
+            if EngineController.allowsSongAudition {
+                Section {
+                    NavigationLink { SongAuditionView() } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Song Audition").fontWeight(.semibold)
+                                Text("Choose a song to test").font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "waveform").foregroundStyle(Theme.accent)
+                        }
+                    }
+                } header: { Text("Testing") } footer: {
+                    Text("TestFlight only. Automatic playback is the default.")
+                }
+            }
             if AppBuild.isTestFlight {
                 Section {
                     Toggle("Count any song toward tonight's phase", isOn: $anySongIsLunar)
-                } header: { Text("Testing") } footer: {
+                } header: {
+                    if !EngineController.allowsSongAudition { Text("Testing") }
+                } footer: {
                     Text("TestFlight only. Lets the Moon Chart's 3-minute counter run with songs that are not lunar songs yet, so it can be tested. Discoveries made this way are real and stay in your progress.")
                 }
                 Section {
@@ -32,7 +50,7 @@ struct DiagnosticsView: View {
                 Section {
                     Toggle("Echo and reverb at the loop point", isOn: $engine.loopTransitionFx)
                 } footer: {
-                    Text("TestFlight only. On: when a song loops back to its start it uses the same echo and reverb transition as a change of part (this is where the reverbed snap comes from). Off: a clean, very short crossfade. Changes the playing song at its next loop.")
+                    Text("TestFlight only. On: when a song loops back to its start it uses the same echo and reverb transition as a change of part (this is where the reverbed snap comes from). Off: a clean, very short crossfade. Changes the playing song at its next loop. Authored joins, such as Sanctuary in Storm, are unchanged.")
                 }
             }
             AudioRouteSection()

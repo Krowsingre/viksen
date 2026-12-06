@@ -10,7 +10,7 @@ SectionChoice chooseSections(const std::vector<WorldSection>& sections, const Co
     uint64_t matched = 0;
     for (size_t i = 0; i < n; ++i) {
         const auto& s = sections[i];
-        if (s.when.all.empty() || s.when.hasUnknown() || !s.when.inputsAvailable(c)) continue;
+        if (c.playSectionsInOrder || s.when.all.empty() || s.when.hasUnknown() || !s.when.inputsAvailable(c)) continue;
         if (s.when.evaluate(c)) matched |= 1ull << i;
     }
     if (matched == 0) {

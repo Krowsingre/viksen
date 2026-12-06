@@ -1,6 +1,7 @@
 #include "core/worlds/WorldManifest.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/progress/MoonEvents.h"
 #include "engine/audio/WorldStreamPlayer.h"
@@ -58,6 +59,19 @@ std::optional<WorldManifest> parseWorld(const Json& j, std::string* error) {
                 w.loopFromSeconds = m["loop"].value("fromSeconds", 0.0);
                 if (m["loop"].contains("toSeconds") && m["loop"]["toSeconds"].is_number())
                     w.loopToSeconds = m["loop"]["toSeconds"].get<double>();
+                const auto& loop = m["loop"];
+                if (loop.contains("breathing")) {
+                    const auto& a = loop["breathing"];
+                    BreathingLoop b{a.at("joinSeconds").get<double>(), a.at("pickupSeconds").get<double>(),
+                                    a.at("tailStems").get<std::vector<std::string>>()};
+                    if (!w.loopToSeconds || !std::isfinite(*w.loopToSeconds)
+                        || !std::isfinite(b.joinSeconds) || !std::isfinite(b.pickupSeconds)
+                        || b.pickupSeconds < w.loopFromSeconds || b.joinSeconds <= b.pickupSeconds
+                        || b.joinSeconds >= *w.loopToSeconds || *w.loopToSeconds - b.joinSeconds > 8.0
+                        || b.tailStems.empty())
+                        return fail("invalid breathing loop: give pickup, join, an end within 8 seconds, and tail stems");
+                    w.breathingLoop = std::move(b);
+                }
             }
             w.beatsPerBar = std::clamp(m.value("beatsPerBar", 4), 1, 16);
             w.barOffsetSeconds = std::max(0.0, m.value("barOffsetSeconds", 0.0));
@@ -77,10 +91,23 @@ std::optional<WorldManifest> parseWorld(const Json& j, std::string* error) {
             }
             if (st.id.empty() || st.file.empty()) return fail("stem needs id and file");
             if (st.file.find("..") != std::string::npos || st.file.front() == '/') return fail("stem file escapes the World folder");
+            if (s.contains("tailEdit")) {
+                const auto& a = s["tailEdit"];
+                st.tailEditFile = a.at("file").get<std::string>();
+                st.tailEditFromSeconds = a.at("fromSeconds").get<double>();
+                if (st.tailEditFile.empty() || st.tailEditFile.find("..") != std::string::npos
+                    || st.tailEditFile.front() == '/' || st.tailEditFile.find('\\') != std::string::npos
+                    || !std::isfinite(st.tailEditFromSeconds) || st.tailEditFromSeconds < 0.0
+                    || (w.loopToSeconds && st.tailEditFromSeconds >= *w.loopToSeconds))
+                    return fail("invalid stem tail edit");
+            }
             w.stems.push_back(st);
         }
         if (w.id.empty() || w.stems.empty()) return fail("World needs an id and at least one stem");
         if (w.stems.size() > static_cast<size_t>(WorldStreamPlayer::kMaxStems)) return fail("at most 16 stems");
+        if (w.breathingLoop)
+            for (const auto& id : w.breathingLoop->tailStems)
+                if (w.stemIndex(id) < 0) return fail("breathing loop refers to unknown stem " + id);
         for (const auto& r : j.value("rules", Json::array())) {
             WorldRule rule;
             rule.stem = r.value("stem", std::string{});
@@ -155,6 +182,10 @@ Json worldToJson(const WorldManifest& w) {
     if (w.plays == WorldManifest::Plays::Secret) { j["plays"] = "secret"; j["moonEvent"] = w.moonEvent; }
     Json loop = {{"fromSeconds", w.loopFromSeconds}};
     loop["toSeconds"] = w.loopToSeconds ? Json(*w.loopToSeconds) : Json(nullptr);
+    if (w.breathingLoop) {
+        const auto& b = *w.breathingLoop;
+        loop["breathing"] = {{"joinSeconds", b.joinSeconds}, {"pickupSeconds", b.pickupSeconds}, {"tailStems", b.tailStems}};
+    }
     j["music"] = {{"tempo", w.tempo}, {"key", w.key}, {"loop", loop}, {"beatsPerBar", w.beatsPerBar},
                   {"barOffsetSeconds", w.barOffsetSeconds}};
     j["adaptive"] = {{"jumpEveryBars", w.jumpEveryBars}, {"minStayBars", w.minStayBars}, {"crossfadeBeats", w.crossfadeBeats}};
@@ -168,10 +199,13 @@ Json worldToJson(const WorldManifest& w) {
     }
     if (!sections.empty()) j["sections"] = sections;
     Json stems = Json::array();
-    for (const auto& s : w.stems)
-        stems.push_back({{"id", s.id}, {"file", s.file}, {"title", s.title}, {"baseGainDb", s.baseGainDb},
-                         {"spatial", {{"azimuth", s.azimuthDeg}, {"elevation", s.elevationDeg},
-                                      {"distance", s.distanceM}, {"width", s.widthDeg}}}});
+    for (const auto& s : w.stems) {
+        Json stem = {{"id", s.id}, {"file", s.file}, {"title", s.title}, {"baseGainDb", s.baseGainDb},
+                     {"spatial", {{"azimuth", s.azimuthDeg}, {"elevation", s.elevationDeg},
+                                  {"distance", s.distanceM}, {"width", s.widthDeg}}}};
+        if (!s.tailEditFile.empty()) stem["tailEdit"] = {{"file", s.tailEditFile}, {"fromSeconds", s.tailEditFromSeconds}};
+        stems.push_back(std::move(stem));
+    }
     j["stems"] = stems;
     Json rules = Json::array();
     for (const auto& r : w.rules)

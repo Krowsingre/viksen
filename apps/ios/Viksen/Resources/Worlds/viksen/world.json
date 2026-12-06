@@ -2050,7 +2050,12 @@
         "barOffsetSeconds": 0,
         "loop": {
           "fromSeconds": 0,
-          "toSeconds": 339.362979
+          "toSeconds": 340.0,
+          "breathing": {
+            "joinSeconds": 333.31,
+            "pickupSeconds": 3.02,
+            "tailStems": ["synth", "keyboard"]
+          }
         }
       },
       "adaptive": {
@@ -2151,6 +2156,10 @@
         {
           "id": "synth",
           "file": "sanctuary-in-storm-synth.m4a",
+          "tailEdit": {
+            "file": "storm-breathing-tail.m4a",
+            "fromSeconds": 330.5
+          },
           "title": "Synth",
           "spatial": {
             "azimuth": 180,
@@ -2401,7 +2410,7 @@
           "id": "sanctuary",
           "title": "Sanctuary",
           "fromSeconds": 320,
-          "toSeconds": 339.362979,
+          "toSeconds": 340.0,
           "label": ""
         }
       ]

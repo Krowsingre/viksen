@@ -63,6 +63,13 @@ TEST_CASE("worlds/section choice: composed without sensors, matched sections oth
     ch = chooseSections(w->sections, c);
     CHECK(!ch.composed);
     CHECK(ch.acceptable == 0b010);
+    c.playSectionsInOrder = true;            // Test Loop; adaptive stem mixing is not toggled.
+    CHECK(c.adaptive);
+    ch = chooseSections(w->sections, c);
+    CHECK(ch.composed);
+    CHECK(ch.acceptable == 0b111);
+    c.playSectionsInOrder = false;
+    CHECK(!chooseSections(w->sections, c).composed);
 }
 
 TEST_CASE("worlds/planner jumps on the grid, flows in order, loops when composed") {
@@ -175,7 +182,8 @@ TEST_CASE("worlds/built-in Dimensions parse; sections stay inside their songs") 
         {"viksen/lunar-storm-promise", 348.2},
         {"viksen/what-was-once", 309.29},
         {"viksen/the-first-stirring", 309.57},
-        {"viksen/against-the-gathering-dark", 309.29}};
+        {"viksen/against-the-gathering-dark", 309.29},
+        {"viksen/sanctuary-in-storm", 340.0}};
     int songs = 0;
     for (const auto& dir : fs::directory_iterator(root)) {
         std::ifstream in(dir.path() / "world.json");
@@ -202,7 +210,7 @@ TEST_CASE("worlds/built-in Dimensions parse; sections stay inside their songs") 
             ++songs;
         }
     }
-    CHECK(songs == 10);   // Viksen (6) + The Shatter Gardens (4); The Depths Have Spoken is held out
+    CHECK(songs == 11);   // Viksen (7) + The Shatter Gardens (4); The Depths Have Spoken is held out
 }
 
 namespace {

@@ -294,3 +294,61 @@ TEST_CASE("worlds/loop effect switch: off gives a clean loop that never plays wh
         CHECK(clean < 1e-6);         // nothing after the 8 ms crossfade
     }
 }
+
+TEST_CASE("worlds/authored breathing join carries tonal decay but not the other stems") {
+    auto render = [](uint32_t tailMask, bool useJoin) {
+        constexpr int rate = 48000, join = 48000, end = 96000, pickup = 12000;
+        auto pad = std::make_shared<AudioClip>();
+        pad->sampleRate = rate;
+        pad->samples.setSize(2, end);
+        auto other = std::make_shared<AudioClip>(*pad);
+        for (int c = 0; c < 2; ++c) for (int i = 0; i < end; ++i) {
+            pad->samples.channel(c)[i] = i >= join ? 0.08f : 0.02f;
+            other->samples.channel(c)[i] = i >= join ? 0.18f : 0.04f;
+        }
+        AudioEngine e;
+        e.setMasterGain(1.0f);
+        e.setLimiterCeilingDb(0.0f);
+        e.prepare({rate, 512});
+        std::vector<std::unique_ptr<StemDecoder>> decoders;
+        decoders.push_back(std::make_unique<ClipStemDecoder>(pad));
+        decoders.push_back(std::make_unique<ClipStemDecoder>(other));
+        WorldFeeder feeder(e.worldPlayer(), std::move(decoders), 0, end, nullptr, 0,
+            useJoin ? std::optional(WorldFeeder::AuthoredJoin{join, pickup, tailMask}) : std::nullopt);
+        feeder.start(0);
+        std::vector<float> l(512), r(512), all;
+        float* outs[2] = {l.data(), r.data()};
+        for (int i = 0; i < 160; ++i) {
+            waitBuffered(e.worldPlayer(), 512);
+            e.process(nullptr, 0, outs, 2, 512);
+            all.insert(all.end(), l.begin(), l.end());
+        }
+        feeder.stop();
+        return all;
+    };
+    const auto pad = render(1, true);
+    const auto none = render(0, true);
+    const auto oneShot = render(0, false);
+    // 0.55s into the transition: new head is present, only the pad keeps ringing.
+    CHECK(pad[74400] - none[74400] > 0.06f);
+    CHECK(oneShot[74400] - pad[74400] > 0.07f);
+    // The unlooped rendering played past the join; the authored restart did not
+    // alter any output before the boundary.
+    CHECK_NEAR(pad[40000], oneShot[40000], 1e-6);
+}
+
+TEST_CASE("worlds/breathing loop and optional tail edit round trip") {
+    auto j = demoWorldJson();
+    j["music"]["loop"] = {{"fromSeconds", 0.0}, {"toSeconds", 10.0},
+                         {"breathing", {{"joinSeconds", 8.0}, {"pickupSeconds", 1.0},
+                                        {"tailStems", {j["stems"][0]["id"]}}}}};
+    j["stems"][0]["tailEdit"] = {{"file", "edits/decay.m4a"}, {"fromSeconds", 7.0}};
+    const auto w = parseWorld(j);
+    REQUIRE(w && w->breathingLoop);
+    CHECK_NEAR(w->breathingLoop->joinSeconds, 8.0, 1e-9);
+    const auto restored = parseWorld(worldToJson(*w));
+    REQUIRE(restored && restored->breathingLoop);
+    CHECK(restored->stems[0].tailEditFile == "edits/decay.m4a");
+    j["music"]["loop"]["breathing"]["tailStems"] = {"unknown"};
+    CHECK(!parseWorld(j).has_value());
+}

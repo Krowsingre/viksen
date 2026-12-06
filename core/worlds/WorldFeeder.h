@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -43,11 +44,15 @@ private:
 
 class WorldFeeder {
 public:
+    struct AuthoredJoin {
+        int64_t at = 0, pickup = 0;
+        uint32_t tailMask = 0;
+    };
     // `planner` (optional) chooses where the stream continues at grid boundaries
     // (adaptive sections); jumps crossfade over `crossfadeFrames`.
     WorldFeeder(WorldStreamPlayer& player, std::vector<std::unique_ptr<StemDecoder>> decoders,
                 int64_t loopStart, int64_t loopEnd, std::shared_ptr<SectionPlanner> planner = nullptr,
-                int64_t crossfadeFrames = 0);
+                int64_t crossfadeFrames = 0, std::optional<AuthoredJoin> join = std::nullopt);
     ~WorldFeeder();
     WorldFeeder(const WorldFeeder&) = delete;
     WorldFeeder& operator=(const WorldFeeder&) = delete;
@@ -87,6 +92,7 @@ private:
     std::thread thread_;
     std::shared_ptr<SectionPlanner> planner_;
     int64_t crossfade_ = 0;
+    std::optional<AuthoredJoin> join_;
     std::atomic<uint64_t> jumps_{0};
     std::atomic<uint64_t> endWritten_{UINT64_MAX};   // frames written when the song ended
     bool fxOn_ = false;
