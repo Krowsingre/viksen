@@ -1,4 +1,6 @@
 #pragma once
+
+#include <array>
 // Control-side owner of a live AudioEngine, shared by every platform host
 // (iOS bridge, desktop app). It mirrors user settings so the engine can be
 // rebuilt when the device sample rate or block size changes (route change,
@@ -164,6 +166,7 @@ public:
     // 3D headphone rendering of the World's stems (kept across rebuilds).
     void setWorldSpatialEnabled(bool on);
     bool worldSpatialEnabled() const { return worldSpatial_; }
+    void setAuditionOrganicSpatial(bool on);
     // Moves a stem (spatial canvas). Kept until the World is unloaded.
     void setWorldStemPosition(int stem, float azimuthDeg, float elevationDeg, float distanceM);
     // Restores every stem to the position authored in world.json (no interruption).
@@ -220,6 +223,12 @@ private:
     int64_t resumeFrame_ = 0;
     double worldSourceLength_ = 0.0;
     bool worldSpatial_ = true;
+    bool inSongAudition_ = false;
+    bool auditionOrganicSpatial_ = false;
+    std::array<float, WorldStreamPlayer::kMaxStems> spatialMotionAmounts_{};
+    bool spatialMotionActive_ = false;
+    bool usesOrganicSpatial() const;
+    void updateOrganicSpatial(double dt);
     SessionRecorder recorder_;
     bool recordingInterrupted_ = false;
     void applyWorldSpatial();

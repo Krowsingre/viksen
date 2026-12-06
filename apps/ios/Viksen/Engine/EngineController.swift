@@ -36,6 +36,7 @@ final class EngineController {
         let adaptive = phones ? adaptiveOnHeadphones : adaptiveOnSpeaker
         if bridge.adaptive != adaptive { bridge.adaptive = adaptive }
         let spatial = phones ? dimension3D : spatialOnSpeaker
+        if songAudition != nil { bridge.setAuditionOrganicSpatial(phones && spatial && auditionOrganicSpatial) }
         guard force || spatial != appliedSpatial else { return }
         appliedSpatial = spatial
         bridge.setDimensionSpatialEnabled(spatial)
@@ -492,6 +493,7 @@ final class EngineController {
         let id: String
         let title: String
         let role: String
+        let supportsOrganicSpatial: Bool
     }
 
     struct SongAudition {
@@ -500,6 +502,8 @@ final class EngineController {
     }
 
     private(set) var songAudition: SongAudition?
+    private(set) var auditionOrganicSpatial = false
+    var canHearOrganicSpatial: Bool { onHeadphones && dimension3D }
     private var preAuditionDimensionID: String?
 
     func auditionSongs(in world: AtmosWorldInfo) -> [AuditionSong] {
@@ -509,11 +513,12 @@ final class EngineController {
                 guard let id = value["id"] as? String, let title = value["title"] as? String else { return nil }
                 let phase = value["lunarPhase"] as? String ?? ""
                 let role = phase.isEmpty ? (value["role"] as? String ?? "") : Lunar.phaseName(phase)
-                return AuditionSong(id: id, title: title, role: role)
+                return AuditionSong(id: id, title: title, role: role,
+                                    supportsOrganicSpatial: value["organicSpatial"] as? Bool ?? false)
             }
     }
 
-    func playAudition(_ song: AuditionSong, in world: AtmosWorldInfo, nearLoop: Bool) {
+    func playAudition(_ song: AuditionSong, in world: AtmosWorldInfo, nearLoop: Bool, organicSpatial: Bool) {
         guard Self.allowsSongAudition, auditionSongs(in: world).contains(where: { $0.id == song.id }) else {
             lastError = "This song's audio is not available on this device."
             return
@@ -524,6 +529,7 @@ final class EngineController {
             preAuditionDimensionID = old.playing ? old.worldID : nil
         }
         songAudition = SongAudition(dimensionID: world.worldID, song: song)
+        auditionOrganicSpatial = song.supportsOrganicSpatial && organicSpatial
         bridge.auditionLoopCheck = nearLoop
         rainAmbience.update(.none)
         songTime = nil
@@ -549,6 +555,13 @@ final class EngineController {
         }
     }
 
+    func setAuditionSpatialMix(organic: Bool, dimensionID: String?, songID: String?) {
+        guard let audition = songAudition, audition.song.supportsOrganicSpatial,
+              audition.dimensionID == dimensionID, audition.song.id == songID else { return }
+        auditionOrganicSpatial = organic
+        applySpatial()
+    }
+
     func returnToAutomatic() { endAudition(restore: true) }
 
     private func endAudition(restore: Bool, resumeOpeningSound: Bool = true) {
@@ -558,6 +571,7 @@ final class EngineController {
         bridge.unloadWorld()
         bridge.auditionLoopCheck = false
         songAudition = nil
+        auditionOrganicSpatial = false
         preAuditionDimensionID = nil
         resetAuditionProgressClocks()
         refreshAuditionTransport()

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "core/assets/ClipPreparation.h"
+#include "core/worlds/OrganicSpatial.h"
 
 namespace atmos::core {
 namespace {
@@ -277,6 +278,8 @@ void LiveSession::applyRoomBlend(const WorldManifest& w) {
 }
 
 bool LiveSession::loadSong(const WorldManifest& world, StemDecoderFactory factory, std::string* error) {
+    spatialMotionAmounts_.fill(0.0f);
+    spatialMotionActive_ = false;
     applyRoomBlend(world);
     world_ = world;
     worldAuthored_ = world;
@@ -343,7 +346,8 @@ bool LiveSession::loadDimensionAudition(const DimensionManifest& dimension, cons
     }
     auto audition = dimension;
     audition.songs = {*selected};
-    return loadDimension(audition, std::move(decode), error);
+    inSongAudition_ = loadDimension(audition, std::move(decode), error);
+    return inSongAudition_;
 }
 
 // Lunar Dimensions (owner, 2026-11-04): by day the Dimension plays its day track (its
@@ -477,6 +481,11 @@ void LiveSession::unloadWorld() {
     stopFeeder();
     for (int i = 0; i < WorldStreamPlayer::kMaxStems; ++i) engine_->worldPlayer().setStemGain(i, 0.0f);
     world_.reset();
+    inSongAudition_ = false;
+    auditionOrganicSpatial_ = false;
+    spatialMotionAmounts_.fill(0.0f);
+    spatialMotionActive_ = false;
+    engine_->worldPlayer().setMeasureSpatialRms(false);
     worldSourceLength_ = 0.0;
     worldAuthored_.reset();
     worldFactory_ = nullptr;
@@ -555,6 +564,7 @@ void LiveSession::updateWorld(double dt, const ConditionContext& context) {
     const float master = static_cast<float>(lifecycle_->gain());
     for (int i = 0; i < director_->stemCount(); ++i)
         engine_->worldPlayer().setStemGain(i, director_->linearGain(i) * master);
+    updateOrganicSpatial(dt);
     if (lifecycle_->finished() && switchTo_ >= 0) {
         finishSongSwitch();
         return;
@@ -568,6 +578,7 @@ void LiveSession::updateWorld(double dt, const ConditionContext& context) {
 void LiveSession::applyWorldSpatial() {
     WorldStreamPlayer& p = engine_->worldPlayer();
     p.setSpatialEnabled(worldSpatial_);
+    p.setMeasureSpatialRms(usesOrganicSpatial());
     if (!world_) return;
     for (size_t i = 0; i < world_->stems.size(); ++i) {
         const auto& s = world_->stems[i];
@@ -578,6 +589,44 @@ void LiveSession::applyWorldSpatial() {
 void LiveSession::setWorldSpatialEnabled(bool on) {
     worldSpatial_ = on;
     engine_->worldPlayer().setSpatialEnabled(on);
+    engine_->worldPlayer().setMeasureSpatialRms(usesOrganicSpatial());
+}
+
+bool LiveSession::usesOrganicSpatial() const {
+    return worldSpatial_ && inSongAudition_ && auditionOrganicSpatial_ && world_ && world_->organicSpatialAudition;
+}
+
+void LiveSession::setAuditionOrganicSpatial(bool on) {
+    on = on && inSongAudition_;
+    if (auditionOrganicSpatial_ == on) return;
+    auditionOrganicSpatial_ = on;
+    engine_->worldPlayer().setMeasureSpatialRms(usesOrganicSpatial());
+}
+
+void LiveSession::updateOrganicSpatial(double dt) {
+    const bool enabled = usesOrganicSpatial();
+    if (!world_ || (!enabled && !spatialMotionActive_)) return;
+    auto& player = engine_->worldPlayer();
+    const double pos = feeder_ ? static_cast<double>(feeder_->playbackFrame()) / feeder_->rate() : 0.0;
+    float phrase = 1.0f;
+    for (const auto& section : world_->sections)
+        if (pos >= section.fromSeconds && pos < section.toSeconds) {
+            phrase = spatialPhraseWindow(pos, section.fromSeconds, section.toSeconds);
+            break;
+        }
+    const float lead = player.stemSpatialRms(world_->stemIndex("lead-vocals"));
+    spatialMotionActive_ = false;
+    for (size_t i = 0; i < world_->stems.size(); ++i) {
+        const auto& stem = world_->stems[i];
+        const auto role = spatialMotionRole(stem.id);
+        if (role == MotionRole::Anchor) continue;
+        const auto idx = static_cast<int>(i);
+        auto& amount = spatialMotionAmounts_[i];
+        amount = easeSpatialMotion(amount, spatialMotionTarget(role, player.stemSpatialRms(idx), lead, phrase), dt, enabled);
+        spatialMotionActive_ |= amount > 0.0f;
+        const auto pose = moveSpatialPose({stem.azimuthDeg, stem.elevationDeg, stem.distanceM, stem.widthDeg}, role, amount);
+        player.setStemPosition(idx, pose.azimuth, pose.elevation, pose.distance, pose.width);
+    }
 }
 
 void LiveSession::setWorldStemPosition(int stem, float az, float el, float dist) {
@@ -657,6 +706,13 @@ WorldStatus LiveSession::worldStatus() const {
         s.elevationDeg = world_->stems[static_cast<size_t>(i)].elevationDeg;
         s.distanceM = world_->stems[static_cast<size_t>(i)].distanceM;
         s.widthDeg = world_->stems[static_cast<size_t>(i)].widthDeg;
+        if (spatialMotionActive_) {
+            const auto pose = moveSpatialPose({s.azimuthDeg, s.elevationDeg, s.distanceM, s.widthDeg},
+                                             spatialMotionRole(s.id), spatialMotionAmounts_[static_cast<size_t>(i)]);
+            s.azimuthDeg = pose.azimuth;
+            s.elevationDeg = pose.elevation;
+            s.widthDeg = pose.width;
+        }
         s.gainDb = director_ ? director_->currentDb(i) : -60.0f;
         s.peak = p.stemPeak(i);
         if (director_) s.reasons = director_->reasons(i);

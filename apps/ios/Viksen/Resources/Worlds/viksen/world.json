@@ -2042,6 +2042,7 @@
       "slot": "thunderstorm",
       "id": "sanctuary-in-storm",
       "title": "Sanctuary in Storm",
+      "organicSpatialAudition": true,
       "plays": "storm",
       "music": {
         "tempo": 80.5,

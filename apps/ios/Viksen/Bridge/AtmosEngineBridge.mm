@@ -547,6 +547,7 @@ static bool validBus(AtmosBusId bus) { return bus >= 0 && bus < atmos::kNumBuses
             case Plays::Secret: role = @"Secret"; break;
         }
         [out addObject:@{@"id": @(song.id.c_str()), @"title": @(song.name.c_str()), @"role": role,
+                          @"organicSpatial": @(song.organicSpatialAudition),
                           @"lunarPhase": song.lunarPhase ? @(atmos::core::moonPhaseId(*song.lunarPhase)) : @""}];
     }
     return out;
@@ -606,6 +607,7 @@ static bool validBus(AtmosBusId bus) { return bus >= 0 && bus < atmos::kNumBuses
 - (void)unloadWorld { _session->unloadWorld(); }
 - (void)setExerciseIntensity:(double)intensity { _intensity = intensity; }
 - (void)setDimensionSpatialEnabled:(BOOL)enabled { _session->setWorldSpatialEnabled(enabled); }
+- (void)setAuditionOrganicSpatial:(BOOL)enabled { _session->setAuditionOrganicSpatial(enabled); }
 - (BOOL)binauralHRTF { return _session->engine().worldPlayer().hrtfActive(); }
 
 - (AtmosWorldStatus *)worldStatus {
