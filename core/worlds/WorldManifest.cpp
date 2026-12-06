@@ -23,6 +23,7 @@ std::optional<WorldManifest> parseWorld(const Json& j, std::string* error) {
         w.name = j.value("name", std::string{});
         w.artist = j.value("artist", std::string{});
         w.tier = j.value("tier", std::string{"free"});
+        w.organicSpatialAudition = j.value("organicSpatialAudition", false);
         w.fadeSeconds = j.value("fadeSeconds", 4.0f);
         if (j.contains("lunarPhase")) {
             const auto phase = moonPhaseFromId(j.value("lunarPhase", std::string{}));
@@ -155,7 +156,7 @@ std::optional<WorldManifest> parseWorld(const Json& j, std::string* error) {
             w.unlock = *u;
         }
         w.extra = j;
-        for (const char* k : {"format", "schemaVersion", "id", "name", "artist", "tier", "fadeSeconds", "music", "stems", "rules", "unlock", "adaptive", "sections", "lunarPhase", "plays", "moonEvent"})
+        for (const char* k : {"format", "schemaVersion", "id", "name", "artist", "tier", "fadeSeconds", "music", "stems", "rules", "unlock", "adaptive", "sections", "lunarPhase", "plays", "moonEvent", "organicSpatialAudition"})
             w.extra.erase(k);
         return w;
     } catch (const std::exception& e) {
@@ -169,6 +170,7 @@ Json worldToJson(const WorldManifest& w) {
     j["schemaVersion"] = 1;
     j["id"] = w.id; j["name"] = w.name; j["artist"] = w.artist; j["tier"] = w.tier;
     j["fadeSeconds"] = w.fadeSeconds;
+    if (w.organicSpatialAudition) j["organicSpatialAudition"] = true;
     if (w.lunarPhase) j["lunarPhase"] = moonPhaseId(*w.lunarPhase);
     if (w.plays == WorldManifest::Plays::Night) j["plays"] = "night";
     if (w.plays == WorldManifest::Plays::Rain) j["plays"] = "rain";

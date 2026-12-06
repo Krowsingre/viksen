@@ -47,6 +47,7 @@ struct WorldManifest {
     double loopFromSeconds = 0.0;
     std::optional<double> loopToSeconds;  // nullopt = end of the stems
     std::optional<BreathingLoop> breathingLoop;
+    bool organicSpatialAudition = false;  // TestFlight A/B opt-in; no effect on automatic playback
     float fadeSeconds = 4.0f;
     // Musical grid for adaptive sections: bar 1 starts at barOffsetSeconds.
     int beatsPerBar = 4;

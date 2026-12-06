@@ -7,6 +7,7 @@ struct SongAuditionView: View {
     @State private var selections: [String: [EngineController.AuditionSong]] = [:]
     @State private var dimensionID: String?
     @State private var songID: String?
+    @State private var useOrganicSpatial = false
 
     private var dimensions: [AtmosWorldInfo] {
         engine.worlds.filter { store.hasAccess($0) && !(selections[$0.worldID] ?? []).isEmpty }
@@ -39,7 +40,7 @@ struct SongAuditionView: View {
                                     Section {
                                         ForEach(songs) { track in
                                             AuditionChoiceRow(title: track.title, subtitle: track.role, selected: songID == track.id) {
-                                                songID = track.id
+                                                chooseSong(track.id)
                                             }
                                         }
                                     } header: {
@@ -70,18 +71,35 @@ struct SongAuditionView: View {
                         }
                     }
 
+                    if song?.supportsOrganicSpatial == true {
+                        Section("Spatial mix") {
+                            Picker("Spatial mix", selection: $useOrganicSpatial) {
+                                Text("Fixed").tag(false)
+                                Text("Organic").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .onChange(of: useOrganicSpatial) { _, organic in
+                                engine.setAuditionSpatialMix(organic: organic, dimensionID: dimensionID, songID: songID)
+                            }
+                            Text(engine.canHearOrganicSpatial
+                                 ? "Switch while playing. Both mixes use the same 3D audio settings."
+                                 : "Connect headphones and enable 3D audio to hear the difference.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+
                     if let dimension, let song {
                         Section {
                             VStack(spacing: 10) {
                                 Button {
-                                    engine.playAudition(song, in: dimension, nearLoop: false)
+                                    engine.playAudition(song, in: dimension, nearLoop: false, organicSpatial: useOrganicSpatial)
                                 } label: {
                                     Label("Play from Start", systemImage: "play.fill")
                                         .frame(maxWidth: .infinity, minHeight: 34)
                                 }
                                 .buttonStyle(.borderedProminent)
                                 Button {
-                                    engine.playAudition(song, in: dimension, nearLoop: true)
+                                    engine.playAudition(song, in: dimension, nearLoop: true, organicSpatial: useOrganicSpatial)
                                 } label: {
                                     Label("Test Loop", systemImage: "repeat")
                                         .frame(maxWidth: .infinity, minHeight: 34)
@@ -122,19 +140,25 @@ struct SongAuditionView: View {
             .map { ($0.worldID, engine.auditionSongs(in: $0)) })
         if dimensionID == nil, let current = engine.songAudition, selections[current.dimensionID]?.contains(current.song) == true {
             dimensionID = current.dimensionID
-            songID = current.song.id
+            chooseSong(current.song.id)
         } else if dimension == nil {
             chooseDimension(dimensions.first(where: { $0.worldID == EngineController.coreDimensionID })?.worldID
                             ?? dimensions.first?.worldID)
         } else if song == nil {
-            songID = songs.first?.id
+            chooseSong(songs.first?.id)
         }
     }
 
     private func chooseDimension(_ id: String?) {
         guard id != dimensionID else { return }
         dimensionID = id
-        songID = songs.first?.id
+        chooseSong(songs.first?.id)
+    }
+
+    private func chooseSong(_ id: String?) {
+        songID = id
+        let current = engine.songAudition
+        useOrganicSpatial = current?.dimensionID == dimensionID && current?.song.id == id && engine.auditionOrganicSpatial
     }
 }
 

@@ -13,6 +13,7 @@ name: iPhone → TestFlight
 on:
   workflow_dispatch:        # Actions tab → "iPhone → TestFlight" → Run workflow
   push:
+    branches: ['testflight/full-and-rising-moon-20261206']
     tags: ['ios-v*']        # or push a tag such as ios-v0.1.0
 
 concurrency:
@@ -131,6 +132,11 @@ jobs:
           [ -n "$ASSETS_TOKEN" ] || { echo "::error::ASSETS_TOKEN is not set"; exit 1; }
           git clone --depth 1 --filter=blob:none --sparse \
             "https://x-access-token:${ASSETS_TOKEN}@github.com/Krowsingre/viksen-assets.git" "$RUNNER_TEMP/assets"
+          audited="a8461301741f0e1368c942e3af8d8db3391a66b2"
+          if [ "$(git -C "$RUNNER_TEMP/assets" rev-parse HEAD)" != "$audited" ]; then
+            git -C "$RUNNER_TEMP/assets" fetch --depth 1 origin "$audited"
+            git -C "$RUNNER_TEMP/assets" checkout --detach --quiet "$audited"
+          fi
           git -C "$RUNNER_TEMP/assets" sparse-checkout set art theme/lunar-promise theme/lunar-dark-promise theme/lunar-storm-promise theme/what-was-once theme/the-first-stirring theme/against-the-gathering-dark theme/sanctuary-in-storm theme/the-dawn-before theme/viksen-down theme/full-moon-intensity theme/full-moon-intensity-rising-supermoon theme/threshold ambience/weather ambience/transitions
           # Every image of the app (never committed to this repository).
           tools/fetch_art.sh "$RUNNER_TEMP/assets"
@@ -194,20 +200,71 @@ jobs:
           codesign -d --entitlements - "$app" 2>/dev/null || codesign -d --entitlements :- "$app"
           if codesign -d --entitlements - "$app" 2>/dev/null | grep -q weatherkit; then echo "WeatherKit entitlement: present"; else echo "::warning::WeatherKit entitlement missing from the signed app"; fi
 
+
+      - name: Double-check the signed archive’s moon stems
+        run: |
+          python3 - <<'PY2'
+          import hashlib, json, os
+          from pathlib import Path
+          archive = Path(os.environ["RUNNER_TEMP"]) / "Viksen.xcarchive" / "Products" / "Applications"
+          manifests = list(archive.glob("*.app/Worlds/viksen/world.json"))
+          assert len(manifests) == 1, "Viksen audio manifest was not bundled"
+          manifest = json.loads(manifests[0].read_text())
+          dest = manifests[0].parent
+          songs = {s["slot"]: s for s in manifest["songs"]}
+          full, rising = songs["night-full"], songs["secret-rising-supermoon"]
+          assert full.get("lunarPhase") == "full" and len(full["stems"]) == 10
+          assert rising.get("plays") == "secret" and rising.get("moonEvent") == "risingSupermoon" and len(rising["stems"]) == 12
+          assert any(s["title"] == "Sanctuary in Storm" and s.get("organicSpatialAudition") is True for s in songs.values())
+          for s in songs.values():
+              for stem in s.get("stems", []):
+                  assert (dest/stem["file"]).is_file(), ("Missing bundled stem",stem["file"])
+                  if stem.get("tailEdit"):
+                      assert (dest/stem["tailEdit"]["file"]).is_file(), "Missing Breathing Loop tail edit"
+          expected = {'full-moon-intensity-backing-vocals.m4a': 'fb02bcd14dcb8811d40ee48fe39dabee6e9a6fbe14acf61a100198f7b0efebaf', 'full-moon-intensity-bass.m4a': '265843f04ddd743f174869f78b5f3c182654c0e4f46781a0a134b1bd04c55b93', 'full-moon-intensity-drums.m4a': '7378d8778d53407b02decd0800b2db8536157ffccde1481cba58eb8336fe15d2', 'full-moon-intensity-guitar.m4a': '2167b002e62426b6523c717b62db9a25a220ede7dfc4ca28050cf5b78fb24eac', 'full-moon-intensity-keyboard.m4a': '2bc4c2807dbeac46af9efcabab4b3f4cb5faaf7c49d3bebd65c93612bbea86fb', 'full-moon-intensity-lead-vocals.m4a': 'ea32ff41edec6aa573a359372027e331ec7ed823e8d47d31502c5909981222de', 'full-moon-intensity-other.m4a': 'f8ac9513546e4aef71c837103cef5ebf5b1c9e46ed631869dafc702bcc21f3d6', 'full-moon-intensity-percussion.m4a': '24451e83f64025cbc33da57b37719825f2fcde3685e3f8ba74416268e09d58d9', 'full-moon-intensity-strings.m4a': 'a38e6ad9d36b7844cd84da58af78e0011a4358849820fb18893f6ebc7309dabc', 'full-moon-intensity-synth.m4a': 'ae3f6be28fe39388bfc19cce1d18af32621165fe0bf88bdc73678db186f7e5cb', 'full-moon-intensity-rising-supermoon-backing-vocals.m4a': '07534a85b002f9c614af7806478f88825fdc994ef1104eed441f1810a1939122', 'full-moon-intensity-rising-supermoon-bass.m4a': '7e372647b7aea1e10c9b2b66d9bb0d96b069611a80e447b68000f4d94a1d257f', 'full-moon-intensity-rising-supermoon-brass.m4a': '7490619dc974db824e3987398a5e949db9fee630d8612f66a4a4882bd738ccb5', 'full-moon-intensity-rising-supermoon-drums.m4a': '60eac2bd9f5c3117a4bbdcb843d2b4bbb6fb0630282fe23df3b68e77d399d443', 'full-moon-intensity-rising-supermoon-guitar.m4a': 'e2583d1d38725d2f0ded774150dcc7d2216586ad272158211811b7c3e81747a7', 'full-moon-intensity-rising-supermoon-keyboard.m4a': 'a04b1eb76c13d216739594d45d9e66a6f85e8487972f6e29e78d07b2654e2ce6', 'full-moon-intensity-rising-supermoon-lead-vocals.m4a': 'f25883c1f5fb3f2c4ee91f76c37530d6622edd3acf2f339f17ff2993b4fc5684', 'full-moon-intensity-rising-supermoon-other.m4a': '5c8f551f9640dbd91670d8b123be9197ddedca81eca588e21302484ef3429558', 'full-moon-intensity-rising-supermoon-percussion.m4a': '5158de504082eccfb2176045f5240f7f5f73020ac6f8f59735cb37e834be54fa', 'full-moon-intensity-rising-supermoon-strings.m4a': '4f68b8031a1eac9e909ec55fea0a91fc4fc7eb3b07771cbb3d1b33d94fcf770b', 'full-moon-intensity-rising-supermoon-synth.m4a': 'e404c7e51010464b14d1893396a00d0dd82892e97c7fb9ee1bf0c06d3874d690', 'full-moon-intensity-rising-supermoon-woodwinds.m4a': '304d2a749dcb25d86c6705b5614a656c2ccf2763371c7f68fed8451156b71c39'}
+          assert {stem["file"] for song in [full, rising] for stem in song["stems"]} == set(expected)
+          for name, digest in expected.items():
+              assert hashlib.sha256((dest/name).read_bytes()).hexdigest() == digest, ("Unexpected bytes",name)
+          print("Signed archive verified: 22 audited moon stems, correct routing, existing soundtrack retained.")
+          PY2
+
       - name: Export and upload to App Store Connect
         working-directory: apps/ios
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/Viksen.xcarchive" \
-            -exportOptionsPlist ci/ExportOptions.plist \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID_CLEAN" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID_CLEAN"
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/testflight-export-$attempt.log"
+            if xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/Viksen.xcarchive" \
+              -exportOptionsPlist ci/ExportOptions.plist \
+              -exportPath "$RUNNER_TEMP/export-$attempt" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
+              -authenticationKeyID "$ASC_KEY_ID_CLEAN" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID_CLEAN" 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Only retry Xcode's ambiguous Apple response, not validation or duplicate-build errors.
+            if ! grep -Fq "The request expected results but none were found" "$log"; then break; fi
+            if [ "$attempt" -lt 3 ]; then sleep "$((12 * attempt))"; fi
+          done
+          # Print only server status codes and named error domains, not the raw signing logs.
+          python3 - <<'PY'
+          import pathlib, re, tempfile
+          folders = sorted(pathlib.Path(tempfile.gettempdir()).glob("Viksen_*.xcdistributionlogs"), key=lambda p: p.stat().st_mtime)
+          found = set()
+          for folder in folders[-3:]:
+              for file in folder.glob("*.log"):
+                  for line in file.read_text(errors="replace").splitlines():
+                      for value in re.findall(r"(?:Error Domain=[\w.]+ Code=-?\d+|HTTP [1-5]\d\d|statusCode\s*[:=]\s*[1-5]\d\d)", line):
+                          found.add(value)
+          for value in sorted(found):
+              print(value)
+          PY
+          exit 70
 
       - name: Revoke this run's development certificate
         if: always()

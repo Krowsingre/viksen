@@ -179,6 +179,7 @@ typedef NS_ENUM(NSInteger, AtmosBusId) {
 - (AtmosWorldStatus *)worldStatus;
 // 3D (binaural) rendering of Dimension stems.
 - (void)setDimensionSpatialEnabled:(BOOL)enabled;
+- (void)setAuditionOrganicSpatial:(BOOL)enabled;
 @property (nonatomic, readonly) BOOL binauralHRTF;   // Steam Audio active in this build/device
 // Exercise intensity 0...1 from Health / Apple Watch; negative = unknown.
 - (void)setExerciseIntensity:(double)intensity;
