@@ -1,0 +1,30 @@
+name: Song Audition iPhone compile check
+on:
+  push:
+    branches: [dot/build-check-song-audition]
+permissions:
+  contents: read
+jobs:
+  build-ios:
+    name: Build iPhone app (Simulator, no upload)
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Artwork and approved storm tail edit
+        env:
+          ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
+        run: tools/fetch_art.sh
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Compile iPhone app for Simulator
+        working-directory: apps/ios
+        run: |
+          xcodegen generate
+          xcodebuild -project Viksen.xcodeproj -scheme Viksen \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
