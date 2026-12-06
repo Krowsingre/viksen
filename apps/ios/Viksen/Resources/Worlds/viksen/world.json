@@ -1346,10 +1346,357 @@
     },
     {
       "slot": "night-waxing-gibbous",
-      "id": "night-waxing-gibbous",
+      "id": "the-dawn-before",
+      "title": "The Dawn Before",
       "lunarPhase": "waxingGibbous",
-      "title": "",
-      "stems": []
+      "music": {
+        "tempo": 70.5,
+        "key": "",
+        "beatsPerBar": 4,
+        "barOffsetSeconds": 0,
+        "loop": {
+          "fromSeconds": 0,
+          "toSeconds": 259.248
+        }
+      },
+      "adaptive": {
+        "jumpEveryBars": 4,
+        "minStayBars": 8,
+        "crossfadeBeats": 2
+      },
+      "fadeSeconds": 3,
+      "stems": [
+        {
+          "id": "lead-vocals",
+          "file": "the-dawn-before-lead-vocals.m4a",
+          "title": "Lead Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1.5,
+            "width": 20
+          }
+        },
+        {
+          "id": "backing-vocals",
+          "file": "the-dawn-before-backing-vocals.m4a",
+          "title": "Backing Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 10,
+            "distance": 2.2,
+            "width": 100
+          }
+        },
+        {
+          "id": "drums",
+          "file": "the-dawn-before-drums.m4a",
+          "title": "Drums",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -5,
+            "distance": 2,
+            "width": 60
+          }
+        },
+        {
+          "id": "bass",
+          "file": "the-dawn-before-bass.m4a",
+          "title": "Bass",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -10,
+            "distance": 1.4,
+            "width": 20
+          }
+        },
+        {
+          "id": "guitar",
+          "file": "the-dawn-before-guitar.m4a",
+          "title": "Guitar",
+          "spatial": {
+            "azimuth": 55,
+            "elevation": 0,
+            "distance": 1.8,
+            "width": 30
+          }
+        },
+        {
+          "id": "keyboard",
+          "file": "the-dawn-before-keyboard.m4a",
+          "title": "Keyboard",
+          "spatial": {
+            "azimuth": -40,
+            "elevation": 0,
+            "distance": 1.6,
+            "width": 40
+          }
+        },
+        {
+          "id": "percussion",
+          "file": "the-dawn-before-percussion.m4a",
+          "title": "Percussion",
+          "spatial": {
+            "azimuth": -25,
+            "elevation": 5,
+            "distance": 1.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "strings",
+          "file": "the-dawn-before-strings.m4a",
+          "title": "Strings",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 15,
+            "distance": 2.8,
+            "width": 150
+          }
+        },
+        {
+          "id": "synth",
+          "file": "the-dawn-before-synth.m4a",
+          "title": "Synth",
+          "spatial": {
+            "azimuth": 180,
+            "elevation": 25,
+            "distance": 3,
+            "width": 90
+          }
+        },
+        {
+          "id": "other",
+          "file": "the-dawn-before-other.m4a",
+          "title": "Other",
+          "spatial": {
+            "azimuth": 120,
+            "elevation": 10,
+            "distance": 2.5,
+            "width": 60
+          }
+        },
+        {
+          "id": "brass",
+          "file": "the-dawn-before-brass.m4a",
+          "title": "Brass",
+          "spatial": {
+            "azimuth": 70,
+            "elevation": 15,
+            "distance": 2.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "woodwinds",
+          "file": "the-dawn-before-woodwinds.m4a",
+          "title": "Woodwinds",
+          "spatial": {
+            "azimuth": -60,
+            "elevation": 10,
+            "distance": 2,
+            "width": 30
+          }
+        }
+      ],
+      "rules": [
+        {
+          "stem": "lead-vocals",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          },
+          "gainDb": 0,
+          "otherwiseDb": -3,
+          "label": "The voice comes close when you are still"
+        },
+        {
+          "stem": "strings",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "Strings open up in the quiet"
+        },
+        {
+          "stem": "drums",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "The drums rise when you move"
+        }
+      ],
+      "sections": [
+        {
+          "id": "the-quiet-before",
+          "title": "The Quiet Before",
+          "fromSeconds": 0,
+          "toSeconds": 20,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "light-behind-the-horizon",
+          "title": "Light Behind the Horizon",
+          "fromSeconds": 20,
+          "toSeconds": 40,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-gathering-glow",
+          "title": "The Gathering Glow",
+          "fromSeconds": 40,
+          "toSeconds": 60,
+          "label": ""
+        },
+        {
+          "id": "a-rising-promise",
+          "title": "A Rising Promise",
+          "fromSeconds": 60,
+          "toSeconds": 80,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-current-of-light",
+          "title": "The Current of Light",
+          "fromSeconds": 80,
+          "toSeconds": 100,
+          "label": "Your heart rate is up",
+          "when": {
+            "all": [
+              {
+                "type": "intensityAtLeast",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "before-the-radiance",
+          "title": "Before the Radiance",
+          "fromSeconds": 100,
+          "toSeconds": 130,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-held-breath",
+          "title": "The Held Breath",
+          "fromSeconds": 130,
+          "toSeconds": 150,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-gathering-power",
+          "title": "The Gathering Power",
+          "fromSeconds": 150,
+          "toSeconds": 180,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "toward-the-crest",
+          "title": "Toward the Crest",
+          "fromSeconds": 180,
+          "toSeconds": 200,
+          "label": "Your surroundings are loud",
+          "when": {
+            "all": [
+              {
+                "type": "loud"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-voice-in-the-light",
+          "title": "A Voice in the Light",
+          "fromSeconds": 200,
+          "toSeconds": 215,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-nearing-dawn",
+          "title": "The Nearing Dawn",
+          "fromSeconds": 215,
+          "toSeconds": 240,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-dawn-before",
+          "title": "The Dawn Before",
+          "fromSeconds": 240,
+          "toSeconds": 259.248,
+          "label": ""
+        }
+      ]
     },
     {
       "slot": "night-full",
@@ -1367,10 +1714,343 @@
     },
     {
       "slot": "night-last-quarter",
-      "id": "night-last-quarter",
+      "id": "viksen-down",
+      "title": "Viksen Down",
       "lunarPhase": "lastQuarter",
-      "title": "",
-      "stems": []
+      "music": {
+        "tempo": 66,
+        "key": "",
+        "beatsPerBar": 4,
+        "barOffsetSeconds": 0,
+        "loop": {
+          "fromSeconds": 0,
+          "toSeconds": 296.55
+        }
+      },
+      "adaptive": {
+        "jumpEveryBars": 4,
+        "minStayBars": 8,
+        "crossfadeBeats": 2
+      },
+      "fadeSeconds": 3,
+      "stems": [
+        {
+          "id": "lead-vocals",
+          "file": "viksen-down-lead-vocals.m4a",
+          "title": "Lead Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1.5,
+            "width": 20
+          }
+        },
+        {
+          "id": "backing-vocals",
+          "file": "viksen-down-backing-vocals.m4a",
+          "title": "Backing Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 10,
+            "distance": 2.2,
+            "width": 100
+          }
+        },
+        {
+          "id": "drums",
+          "file": "viksen-down-drums.m4a",
+          "title": "Drums",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -5,
+            "distance": 2,
+            "width": 60
+          }
+        },
+        {
+          "id": "bass",
+          "file": "viksen-down-bass.m4a",
+          "title": "Bass",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -10,
+            "distance": 1.4,
+            "width": 20
+          }
+        },
+        {
+          "id": "guitar",
+          "file": "viksen-down-guitar.m4a",
+          "title": "Guitar",
+          "spatial": {
+            "azimuth": 18,
+            "elevation": 0,
+            "distance": 1.5,
+            "width": 48
+          }
+        },
+        {
+          "id": "keyboard",
+          "file": "viksen-down-keyboard.m4a",
+          "title": "Keyboard",
+          "spatial": {
+            "azimuth": -40,
+            "elevation": 0,
+            "distance": 1.6,
+            "width": 40
+          }
+        },
+        {
+          "id": "percussion",
+          "file": "viksen-down-percussion.m4a",
+          "title": "Percussion",
+          "spatial": {
+            "azimuth": -25,
+            "elevation": 5,
+            "distance": 1.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "strings",
+          "file": "viksen-down-strings.m4a",
+          "title": "Strings",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 15,
+            "distance": 2.8,
+            "width": 150
+          }
+        },
+        {
+          "id": "synth",
+          "file": "viksen-down-synth.m4a",
+          "title": "Synth",
+          "spatial": {
+            "azimuth": 180,
+            "elevation": 25,
+            "distance": 3,
+            "width": 90
+          }
+        },
+        {
+          "id": "other",
+          "file": "viksen-down-other.m4a",
+          "title": "Other",
+          "spatial": {
+            "azimuth": 120,
+            "elevation": 10,
+            "distance": 2.5,
+            "width": 60
+          }
+        },
+        {
+          "id": "brass",
+          "file": "viksen-down-brass.m4a",
+          "title": "Brass",
+          "spatial": {
+            "azimuth": 70,
+            "elevation": 15,
+            "distance": 2.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "woodwinds",
+          "file": "viksen-down-woodwinds.m4a",
+          "title": "Woodwinds",
+          "spatial": {
+            "azimuth": -60,
+            "elevation": 10,
+            "distance": 2,
+            "width": 30
+          }
+        }
+      ],
+      "rules": [
+        {
+          "stem": "lead-vocals",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          },
+          "gainDb": 0,
+          "otherwiseDb": -3,
+          "label": "The voice comes close when you are still"
+        },
+        {
+          "stem": "strings",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "Strings open up in the quiet"
+        },
+        {
+          "stem": "drums",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "The drums rise when you move"
+        }
+      ],
+      "sections": [
+        {
+          "id": "what-remains",
+          "title": "What Remains",
+          "fromSeconds": 0,
+          "toSeconds": 30,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-fading-light",
+          "title": "The Fading Light",
+          "fromSeconds": 30,
+          "toSeconds": 65,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-flicker-within",
+          "title": "A Flicker Within",
+          "fromSeconds": 65,
+          "toSeconds": 105,
+          "label": ""
+        },
+        {
+          "id": "the-weight-of-the-fall",
+          "title": "The Weight of the Fall",
+          "fromSeconds": 105,
+          "toSeconds": 130,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-voice-in-the-hollow",
+          "title": "A Voice in the Hollow",
+          "fromSeconds": 130,
+          "toSeconds": 150,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-first-stir-of-hope",
+          "title": "The First Stir of Hope",
+          "fromSeconds": 150,
+          "toSeconds": 168,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "against-the-night",
+          "title": "Against the Night",
+          "fromSeconds": 168,
+          "toSeconds": 200,
+          "label": "Your heart rate is up",
+          "when": {
+            "all": [
+              {
+                "type": "intensityAtLeast",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-moment-to-breathe",
+          "title": "A Moment to Breathe",
+          "fromSeconds": 200,
+          "toSeconds": 218,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-will-to-rise",
+          "title": "The Will to Rise",
+          "fromSeconds": 218,
+          "toSeconds": 250,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-promise-of-return",
+          "title": "The Promise of Return",
+          "fromSeconds": 250,
+          "toSeconds": 280,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "before-the-new-moon",
+          "title": "Before the New Moon",
+          "fromSeconds": 280,
+          "toSeconds": 296.55,
+          "label": ""
+        }
+      ]
     },
     {
       "slot": "night-waning-crescent",
@@ -2051,11 +2731,14 @@
         "barOffsetSeconds": 0,
         "loop": {
           "fromSeconds": 0,
-          "toSeconds": 340.0,
+          "toSeconds": 340,
           "breathing": {
             "joinSeconds": 333.31,
             "pickupSeconds": 3.02,
-            "tailStems": ["synth", "keyboard"]
+            "tailStems": [
+              "synth",
+              "keyboard"
+            ]
           }
         }
       },
@@ -2411,7 +3094,7 @@
           "id": "sanctuary",
           "title": "Sanctuary",
           "fromSeconds": 320,
-          "toSeconds": 340.0,
+          "toSeconds": 340,
           "label": ""
         }
       ]
