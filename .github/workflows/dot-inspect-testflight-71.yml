@@ -1,0 +1,79 @@
+name: Check beta availability
+on:
+  push:
+    branches: [dot/inspect-testflight-71]
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read-only beta availability
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          python3 -m pip install --quiet pyjwt cryptography
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$tmp/key.p8"
+          unset ASC_KEY_P8
+          cat > "$tmp/pub.pem" <<'PUBKEY'
+          -----BEGIN PUBLIC KEY-----
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu51IEScWnll4qaihUqNF
+          Y9Vf+V443ay+/12GD/CVp2sqfeczA0zULgMjVEbO4VsU93wigbNO/+TcA5lktxAQ
+          s19dDuRWSJ3Ux3Kv/czsBCJI5ob/T7YSs/vu4YvMyhsbYO9bwRybjVRSr7fFcbdK
+          lN84lDCFVZqyFPEXBtApZRXyhzSAmr2Vkz6v60QSrcyN8AhujU6kMokyouWd5GUz
+          fLqKJSGTUwli4OcKO57S//6qpsPhwD2bq+4I3yGUeHr3ewLEiWsOgttqUjyYgaB/
+          ye3sIXPYTJ5t0/zbNuqi14W59NESosUmSs6fqf7kqg4LQMfhoZAZegbfmNXRTEtq
+          yQIDAQAB
+          -----END PUBLIC KEY-----
+          PUBKEY
+          ASC_KEY_PATH="$tmp/key.p8" python3 - <<'PY' > "$tmp/status.json"
+          """Prints the App Store Connect / TestFlight state of recent builds.
+          Needs env ASC_KEY_ID, ASC_ISSUER_ID and the .p8 path in ASC_KEY_PATH.
+          Read-only: it never changes anything in App Store Connect."""
+          import json, os, sys, time, urllib.parse, urllib.request, urllib.error
+          import jwt
+          
+          BUNDLE_ID = "com.krowsingre.viksen"
+          key = open(os.environ["ASC_KEY_PATH"]).read()
+          kid, iss = os.environ["ASC_KEY_ID"].strip(), os.environ["ASC_ISSUER_ID"].strip()
+          
+          
+          def get(path, params=None):
+              now = int(time.time())
+              token = jwt.encode({"iss": iss, "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"}, key,
+                                 algorithm="ES256", headers={"kid": kid, "typ": "JWT"})
+              url = "https://api.appstoreconnect.apple.com" + path
+              if params:
+                  url += "?" + urllib.parse.urlencode(params)
+              req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+              try:
+                  return json.load(urllib.request.urlopen(req, timeout=30))
+              except urllib.error.HTTPError as e:
+                  return {"data": []}
+          
+          
+          out = {}
+          apps = get("/v1/apps", {"filter[bundleId]": BUNDLE_ID})["data"]
+          if not apps:
+              sys.exit("Read-only App Store Connect lookup did not return this app")
+          payload = get("/v1/builds", {"filter[app]": apps[0]["id"],"limit":"20","sort":"-uploadedDate","include":"buildBetaDetail"})
+          details = {i["id"]: i["attributes"] for i in payload.get("included",[]) if i["type"] == "buildBetaDetails"}
+          for b in payload.get("data",[]):
+              a=b["attributes"]
+              ver=a.get("version")
+              if ver not in ("69", "71"):
+                  continue
+              detail=(b.get("relationships",{}).get("buildBetaDetail",{}).get("data") or {}).get("id")
+              out[ver]=[a.get("processingState"),details.get(detail,{}).get("internalBuildState"),a.get("expired"),a.get("minOsVersion")]
+          print(json.dumps(out, separators=(",",":")))
+          PY
+          printf 'VIKSEN_STATUS_ENCRYPTED: '
+          openssl pkeyutl -encrypt -pubin -inkey "$tmp/pub.pem" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$tmp/status.json" | base64 -w0
+          printf '\n'
