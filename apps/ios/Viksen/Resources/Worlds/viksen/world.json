@@ -1700,10 +1700,336 @@
     },
     {
       "slot": "night-full",
-      "id": "night-full",
-      "lunarPhase": "full",
-      "title": "",
-      "stems": []
+      "id": "full-moon-intensity",
+      "title": "Full-Moon Intensity",
+      "music": {
+        "tempo": 91,
+        "key": "",
+        "beatsPerBar": 4,
+        "barOffsetSeconds": 0,
+        "loop": {
+          "fromSeconds": 0,
+          "toSeconds": 249.24
+        }
+      },
+      "adaptive": {
+        "jumpEveryBars": 4,
+        "minStayBars": 8,
+        "crossfadeBeats": 2
+      },
+      "fadeSeconds": 3,
+      "stems": [
+        {
+          "id": "lead-vocals",
+          "file": "full-moon-intensity-lead-vocals.m4a",
+          "title": "Lead Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1.5,
+            "width": 20
+          }
+        },
+        {
+          "id": "backing-vocals",
+          "file": "full-moon-intensity-backing-vocals.m4a",
+          "title": "Backing Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 10,
+            "distance": 2.2,
+            "width": 100
+          }
+        },
+        {
+          "id": "drums",
+          "file": "full-moon-intensity-drums.m4a",
+          "title": "Drums",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -5,
+            "distance": 2,
+            "width": 60
+          }
+        },
+        {
+          "id": "bass",
+          "file": "full-moon-intensity-bass.m4a",
+          "title": "Bass",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -10,
+            "distance": 1.4,
+            "width": 20
+          }
+        },
+        {
+          "id": "guitar",
+          "file": "full-moon-intensity-guitar.m4a",
+          "title": "Guitar",
+          "spatial": {
+            "azimuth": 55,
+            "elevation": 0,
+            "distance": 1.8,
+            "width": 30
+          }
+        },
+        {
+          "id": "keyboard",
+          "file": "full-moon-intensity-keyboard.m4a",
+          "title": "Keyboard",
+          "spatial": {
+            "azimuth": -40,
+            "elevation": 0,
+            "distance": 1.6,
+            "width": 40
+          }
+        },
+        {
+          "id": "percussion",
+          "file": "full-moon-intensity-percussion.m4a",
+          "title": "Percussion",
+          "spatial": {
+            "azimuth": -25,
+            "elevation": 5,
+            "distance": 1.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "strings",
+          "file": "full-moon-intensity-strings.m4a",
+          "title": "Strings",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 15,
+            "distance": 2.8,
+            "width": 150
+          }
+        },
+        {
+          "id": "synth",
+          "file": "full-moon-intensity-synth.m4a",
+          "title": "Synth",
+          "spatial": {
+            "azimuth": 180,
+            "elevation": 25,
+            "distance": 2.5,
+            "width": 110
+          }
+        },
+        {
+          "id": "other",
+          "file": "full-moon-intensity-other.m4a",
+          "title": "Other",
+          "spatial": {
+            "azimuth": 120,
+            "elevation": 10,
+            "distance": 2.5,
+            "width": 60
+          }
+        }
+      ],
+      "rules": [
+        {
+          "stem": "lead-vocals",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          },
+          "gainDb": 0,
+          "otherwiseDb": -3,
+          "label": "The voice comes close when you are still"
+        },
+        {
+          "stem": "strings",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "Strings open up in the quiet"
+        },
+        {
+          "stem": "drums",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "The drums rise when you move"
+        }
+      ],
+      "sections": [
+        {
+          "id": "first-light-of-the-full-moon",
+          "title": "First Light of the Full Moon",
+          "fromSeconds": 0,
+          "toSeconds": 20,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-ascending-crown",
+          "title": "The Ascending Crown",
+          "fromSeconds": 20,
+          "toSeconds": 45,
+          "label": ""
+        },
+        {
+          "id": "the-voice-of-vindication",
+          "title": "The Voice of Vindication",
+          "fromSeconds": 45,
+          "toSeconds": 60,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "moonlit-dominion",
+          "title": "Moonlit Dominion",
+          "fromSeconds": 60,
+          "toSeconds": 85,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-zenith",
+          "title": "The Zenith",
+          "fromSeconds": 85,
+          "toSeconds": 100,
+          "label": "Your heart rate is up",
+          "when": {
+            "all": [
+              {
+                "type": "intensityAtLeast",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-moment-of-radiance",
+          "title": "A Moment of Radiance",
+          "fromSeconds": 100,
+          "toSeconds": 125,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-crown-holds",
+          "title": "The Crown Holds",
+          "fromSeconds": 125,
+          "toSeconds": 145,
+          "label": ""
+        },
+        {
+          "id": "the-rising-current",
+          "title": "The Rising Current",
+          "fromSeconds": 145,
+          "toSeconds": 170,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "vindication",
+          "title": "Vindication",
+          "fromSeconds": 170,
+          "toSeconds": 190,
+          "label": "Your heart rate is up",
+          "when": {
+            "all": [
+              {
+                "type": "intensityAtLeast",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-moon-breathes",
+          "title": "The Moon Breathes",
+          "fromSeconds": 190,
+          "toSeconds": 205,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-final-radiance",
+          "title": "The Final Radiance",
+          "fromSeconds": 205,
+          "toSeconds": 230,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-passing-glory",
+          "title": "The Passing Glory",
+          "fromSeconds": 230,
+          "toSeconds": 249.24,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        }
+      ],
+      "lunarPhase": "full"
     },
     {
       "slot": "night-waning-gibbous",
@@ -3136,11 +3462,359 @@
     },
     {
       "slot": "secret-rising-supermoon",
-      "id": "secret-rising-supermoon",
+      "id": "full-moon-intensity-rising-supermoon",
+      "title": "Full-Moon Intensity (Rising Supermoon)",
+      "music": {
+        "tempo": 92,
+        "key": "",
+        "beatsPerBar": 4,
+        "barOffsetSeconds": 0,
+        "loop": {
+          "fromSeconds": 0,
+          "toSeconds": 309.648
+        }
+      },
+      "adaptive": {
+        "jumpEveryBars": 4,
+        "minStayBars": 8,
+        "crossfadeBeats": 2
+      },
+      "fadeSeconds": 3,
+      "stems": [
+        {
+          "id": "lead-vocals",
+          "file": "full-moon-intensity-rising-supermoon-lead-vocals.m4a",
+          "title": "Lead Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 0,
+            "distance": 1.5,
+            "width": 20
+          }
+        },
+        {
+          "id": "backing-vocals",
+          "file": "full-moon-intensity-rising-supermoon-backing-vocals.m4a",
+          "title": "Backing Vocals",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 10,
+            "distance": 2.2,
+            "width": 100
+          }
+        },
+        {
+          "id": "drums",
+          "file": "full-moon-intensity-rising-supermoon-drums.m4a",
+          "title": "Drums",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -5,
+            "distance": 2,
+            "width": 60
+          }
+        },
+        {
+          "id": "bass",
+          "file": "full-moon-intensity-rising-supermoon-bass.m4a",
+          "title": "Bass",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": -10,
+            "distance": 1.4,
+            "width": 20
+          }
+        },
+        {
+          "id": "guitar",
+          "file": "full-moon-intensity-rising-supermoon-guitar.m4a",
+          "title": "Guitar",
+          "spatial": {
+            "azimuth": 55,
+            "elevation": 0,
+            "distance": 1.8,
+            "width": 30
+          }
+        },
+        {
+          "id": "keyboard",
+          "file": "full-moon-intensity-rising-supermoon-keyboard.m4a",
+          "title": "Keyboard",
+          "spatial": {
+            "azimuth": -40,
+            "elevation": 0,
+            "distance": 1.6,
+            "width": 40
+          }
+        },
+        {
+          "id": "percussion",
+          "file": "full-moon-intensity-rising-supermoon-percussion.m4a",
+          "title": "Percussion",
+          "spatial": {
+            "azimuth": -25,
+            "elevation": 5,
+            "distance": 1.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "strings",
+          "file": "full-moon-intensity-rising-supermoon-strings.m4a",
+          "title": "Strings",
+          "spatial": {
+            "azimuth": 0,
+            "elevation": 15,
+            "distance": 2.8,
+            "width": 150
+          }
+        },
+        {
+          "id": "synth",
+          "file": "full-moon-intensity-rising-supermoon-synth.m4a",
+          "title": "Synth",
+          "spatial": {
+            "azimuth": 180,
+            "elevation": 25,
+            "distance": 2.5,
+            "width": 110
+          }
+        },
+        {
+          "id": "other",
+          "file": "full-moon-intensity-rising-supermoon-other.m4a",
+          "title": "Other",
+          "spatial": {
+            "azimuth": 120,
+            "elevation": 10,
+            "distance": 2.5,
+            "width": 60
+          }
+        },
+        {
+          "id": "brass",
+          "file": "full-moon-intensity-rising-supermoon-brass.m4a",
+          "title": "Brass",
+          "spatial": {
+            "azimuth": 70,
+            "elevation": 15,
+            "distance": 2.6,
+            "width": 50
+          }
+        },
+        {
+          "id": "woodwinds",
+          "file": "full-moon-intensity-rising-supermoon-woodwinds.m4a",
+          "title": "Woodwinds",
+          "spatial": {
+            "azimuth": -60,
+            "elevation": 10,
+            "distance": 2,
+            "width": 30
+          }
+        }
+      ],
+      "rules": [
+        {
+          "stem": "lead-vocals",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          },
+          "gainDb": 0,
+          "otherwiseDb": -3,
+          "label": "The voice comes close when you are still"
+        },
+        {
+          "stem": "strings",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "Strings open up in the quiet"
+        },
+        {
+          "stem": "drums",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          },
+          "gainDb": 1,
+          "otherwiseDb": 0,
+          "label": "The drums rise when you move"
+        }
+      ],
+      "sections": [
+        {
+          "id": "the-horizon",
+          "title": "The Horizon",
+          "fromSeconds": 0,
+          "toSeconds": 25,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-moon-ascends",
+          "title": "The Moon Ascends",
+          "fromSeconds": 25,
+          "toSeconds": 45,
+          "label": ""
+        },
+        {
+          "id": "first-surge",
+          "title": "First Surge",
+          "fromSeconds": 45,
+          "toSeconds": 70,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-rising-crown",
+          "title": "The Rising Crown",
+          "fromSeconds": 70,
+          "toSeconds": 95,
+          "label": "Your heart rate is up",
+          "when": {
+            "all": [
+              {
+                "type": "intensityAtLeast",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "a-space-between",
+          "title": "A Space Between",
+          "fromSeconds": 95,
+          "toSeconds": 115,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-unbound-light",
+          "title": "The Unbound Light",
+          "fromSeconds": 115,
+          "toSeconds": 150,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "voice-of-the-supermoon",
+          "title": "Voice of the Supermoon",
+          "fromSeconds": 150,
+          "toSeconds": 180,
+          "label": "Your heart rate is up",
+          "when": {
+            "all": [
+              {
+                "type": "intensityAtLeast",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-luminous-arc",
+          "title": "The Luminous Arc",
+          "fromSeconds": 180,
+          "toSeconds": 200,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sovereign-radiance",
+          "title": "Sovereign Radiance",
+          "fromSeconds": 200,
+          "toSeconds": 240,
+          "label": "You are moving",
+          "when": {
+            "all": [
+              {
+                "type": "moving"
+              }
+            ]
+          }
+        },
+        {
+          "id": "the-moon-in-full",
+          "title": "The Moon in Full",
+          "fromSeconds": 240,
+          "toSeconds": 275,
+          "label": ""
+        },
+        {
+          "id": "a-fleeting-bloom",
+          "title": "A Fleeting Bloom",
+          "fromSeconds": 275,
+          "toSeconds": 290,
+          "label": "You are still",
+          "when": {
+            "all": [
+              {
+                "type": "still"
+              }
+            ]
+          }
+        },
+        {
+          "id": "beyond-the-horizon",
+          "title": "Beyond the Horizon",
+          "fromSeconds": 290,
+          "toSeconds": 309.648,
+          "label": "It is quiet around you",
+          "when": {
+            "all": [
+              {
+                "type": "quiet"
+              }
+            ]
+          }
+        }
+      ],
       "plays": "secret",
-      "moonEvent": "risingSupermoon",
-      "title": "",
-      "stems": []
+      "moonEvent": "risingSupermoon"
     },
     {
       "slot": "secret-micromoon",
