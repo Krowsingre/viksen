@@ -3483,7 +3483,7 @@
       "stems": [
         {
           "id": "lead-vocals",
-          "file": "full-moon-intensity-rising-supermoon-lead-vocals.m4a",
+          "file": "temple-in-twilight-lead-vocals.m4a",
           "title": "Lead Vocals",
           "spatial": {
             "azimuth": 0,
@@ -3494,7 +3494,7 @@
         },
         {
           "id": "backing-vocals",
-          "file": "full-moon-intensity-rising-supermoon-backing-vocals.m4a",
+          "file": "temple-in-twilight-backing-vocals.m4a",
           "title": "Backing Vocals",
           "spatial": {
             "azimuth": 0,
@@ -3505,7 +3505,7 @@
         },
         {
           "id": "drums",
-          "file": "full-moon-intensity-rising-supermoon-drums.m4a",
+          "file": "temple-in-twilight-drums.m4a",
           "title": "Drums",
           "spatial": {
             "azimuth": 0,
@@ -3516,7 +3516,7 @@
         },
         {
           "id": "bass",
-          "file": "full-moon-intensity-rising-supermoon-bass.m4a",
+          "file": "temple-in-twilight-bass.m4a",
           "title": "Bass",
           "spatial": {
             "azimuth": 0,
@@ -3527,7 +3527,7 @@
         },
         {
           "id": "guitar",
-          "file": "full-moon-intensity-rising-supermoon-guitar.m4a",
+          "file": "temple-in-twilight-guitar.m4a",
           "title": "Guitar",
           "spatial": {
             "azimuth": 55,
@@ -3538,7 +3538,7 @@
         },
         {
           "id": "keyboard",
-          "file": "full-moon-intensity-rising-supermoon-keyboard.m4a",
+          "file": "temple-in-twilight-keyboard.m4a",
           "title": "Keyboard",
           "spatial": {
             "azimuth": -40,
@@ -3549,7 +3549,7 @@
         },
         {
           "id": "percussion",
-          "file": "full-moon-intensity-rising-supermoon-percussion.m4a",
+          "file": "temple-in-twilight-percussion.m4a",
           "title": "Percussion",
           "spatial": {
             "azimuth": -25,
@@ -3560,7 +3560,7 @@
         },
         {
           "id": "strings",
-          "file": "full-moon-intensity-rising-supermoon-strings.m4a",
+          "file": "temple-in-twilight-strings.m4a",
           "title": "Strings",
           "spatial": {
             "azimuth": 0,
@@ -3571,7 +3571,7 @@
         },
         {
           "id": "synth",
-          "file": "full-moon-intensity-rising-supermoon-synth.m4a",
+          "file": "temple-in-twilight-synth.m4a",
           "title": "Synth",
           "spatial": {
             "azimuth": 180,
@@ -3582,7 +3582,7 @@
         },
         {
           "id": "other",
-          "file": "full-moon-intensity-rising-supermoon-other.m4a",
+          "file": "temple-in-twilight-other.m4a",
           "title": "Other",
           "spatial": {
             "azimuth": 120,
@@ -3593,7 +3593,7 @@
         },
         {
           "id": "brass",
-          "file": "full-moon-intensity-rising-supermoon-brass.m4a",
+          "file": "temple-in-twilight-brass.m4a",
           "title": "Brass",
           "spatial": {
             "azimuth": 70,
@@ -3604,7 +3604,7 @@
         },
         {
           "id": "woodwinds",
-          "file": "full-moon-intensity-rising-supermoon-woodwinds.m4a",
+          "file": "temple-in-twilight-woodwinds.m4a",
           "title": "Woodwinds",
           "spatial": {
             "azimuth": -60,
