@@ -201,14 +201,37 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/Viksen.xcarchive" \
-            -exportOptionsPlist ci/ExportOptions.plist \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID_CLEAN" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID_CLEAN"
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/testflight-export-$attempt.log"
+            if xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/Viksen.xcarchive" \
+              -exportOptionsPlist ci/ExportOptions.plist \
+              -exportPath "$RUNNER_TEMP/export-$attempt" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
+              -authenticationKeyID "$ASC_KEY_ID_CLEAN" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID_CLEAN" 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Only retry Xcode's ambiguous Apple response, not validation or duplicate-build errors.
+            if ! grep -Fq "The request expected results but none were found" "$log"; then break; fi
+            if [ "$attempt" -lt 3 ]; then sleep "$((12 * attempt))"; fi
+          done
+          # Print only server status codes and named error domains, not the raw signing logs.
+          python3 - <<'PY'
+          import pathlib, re, tempfile
+          folders = sorted(pathlib.Path(tempfile.gettempdir()).glob("Viksen_*.xcdistributionlogs"), key=lambda p: p.stat().st_mtime)
+          found = set()
+          for folder in folders[-3:]:
+              for file in folder.glob("*.log"):
+                  for line in file.read_text(errors="replace").splitlines():
+                      for value in re.findall(r"(?:Error Domain=[\w.]+ Code=-?\d+|HTTP [1-5]\d\d|statusCode\s*[:=]\s*[1-5]\d\d)", line):
+                          found.add(value)
+          for value in sorted(found):
+              print(value)
+          PY
+          exit 70
 
       - name: Revoke this run's development certificate
         if: always()
