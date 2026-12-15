@@ -14,6 +14,12 @@ int WorldManifest::stemIndex(const std::string& sid) const {
     return -1;
 }
 
+bool isCoreSecretId(const std::string& id) {
+    static const char* const kCoreSecrets[] = {"moonbow"};   // the Cumberland Falls moonbow
+    for (const char* k : kCoreSecrets) if (id == k) return true;
+    return false;
+}
+
 std::optional<WorldManifest> parseWorld(const Json& j, std::string* error) {
     auto fail = [&](const std::string& m) -> std::optional<WorldManifest> { if (error) *error = m; return std::nullopt; };
     try {
@@ -44,12 +50,17 @@ std::optional<WorldManifest> parseWorld(const Json& j, std::string* error) {
             else if (p == "secret") w.plays = WorldManifest::Plays::Secret;
             else return fail("unknown \"plays\" (use day, night, dawn, dusk, rain, snow, fog, wind, cloudy or secret)");
         }
+        if (j.contains("moonEvent") && j.contains("coreSecret")) return fail("a secret song has either a moonEvent or a coreSecret");
         if (j.contains("moonEvent")) {
             w.moonEvent = j.value("moonEvent", std::string{});
             if (!moonEventFromId(w.moonEvent)) return fail("unknown moonEvent \"" + w.moonEvent + "\"");
             w.plays = WorldManifest::Plays::Secret;
+        } else if (j.contains("coreSecret")) {
+            w.coreSecret = j.value("coreSecret", std::string{});
+            if (!isCoreSecretId(w.coreSecret)) return fail("unknown coreSecret \"" + w.coreSecret + "\"");
+            w.plays = WorldManifest::Plays::Secret;
         } else if (w.plays == WorldManifest::Plays::Secret) {
-            return fail("a secret song needs its \"moonEvent\"");
+            return fail("a secret song needs its \"moonEvent\" or \"coreSecret\"");
         }
         if (j.contains("music") && j["music"].is_object()) {
             const Json& m = j["music"];
@@ -155,7 +166,7 @@ std::optional<WorldManifest> parseWorld(const Json& j, std::string* error) {
             w.unlock = *u;
         }
         w.extra = j;
-        for (const char* k : {"format", "schemaVersion", "id", "name", "artist", "tier", "fadeSeconds", "music", "stems", "rules", "unlock", "adaptive", "sections", "lunarPhase", "plays", "moonEvent"})
+        for (const char* k : {"format", "schemaVersion", "id", "name", "artist", "tier", "fadeSeconds", "music", "stems", "rules", "unlock", "adaptive", "sections", "lunarPhase", "plays", "moonEvent", "coreSecret"})
             w.extra.erase(k);
         return w;
     } catch (const std::exception& e) {
@@ -179,7 +190,11 @@ Json worldToJson(const WorldManifest& w) {
     if (w.plays == WorldManifest::Plays::Fog) j["plays"] = "fog";
     if (w.plays == WorldManifest::Plays::Dawn) j["plays"] = "dawn";
     if (w.plays == WorldManifest::Plays::Dusk) j["plays"] = "dusk";
-    if (w.plays == WorldManifest::Plays::Secret) { j["plays"] = "secret"; j["moonEvent"] = w.moonEvent; }
+    if (w.plays == WorldManifest::Plays::Secret) {
+        j["plays"] = "secret";
+        if (!w.coreSecret.empty()) j["coreSecret"] = w.coreSecret;
+        else j["moonEvent"] = w.moonEvent;
+    }
     Json loop = {{"fromSeconds", w.loopFromSeconds}};
     loop["toSeconds"] = w.loopToSeconds ? Json(*w.loopToSeconds) : Json(nullptr);
     if (w.breathingLoop) {
@@ -254,7 +269,7 @@ std::optional<DimensionManifest> parseDimension(const Json& j, std::string* erro
         for (const auto& other : d.slots)
             if (other.id == sid) return fail("duplicate song id " + sid);
         d.slots.push_back({slot, sid, sj.value("title", std::string{}), hasStems});
-        if (!hasStems || (slot.rfind("secret", 0) == 0 && !sj.contains("moonEvent"))) continue;
+        if (!hasStems || (slot.rfind("secret", 0) == 0 && !sj.contains("moonEvent") && !sj.contains("coreSecret"))) continue;
         song["format"] = "atmos.world";
         song["id"] = d.id + "/" + sid;
         song["name"] = sj.value("title", sid);

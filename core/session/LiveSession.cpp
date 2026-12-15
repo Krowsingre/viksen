@@ -388,7 +388,7 @@ int LiveSession::lunarTarget(const ConditionContext& c) const {
         else if (s.plays == WorldManifest::Plays::Fog) { if (fog < 0) fog = k; }
         else if (s.plays == WorldManifest::Plays::Dawn) { if (dawn < 0) dawn = k; }
         else if (s.plays == WorldManifest::Plays::Dusk) { if (dusk < 0) dusk = k; }
-        else if (s.plays == WorldManifest::Plays::Secret) {}   // only while its event is on
+        else if (s.plays == WorldManifest::Plays::Secret) {}   // only while its event is on (core secrets: not yet)
         else if (day < 0) day = k;
     }
     // A moon event's hidden song comes first (owner, 2026-11-11), the rarest event first.

@@ -66,6 +66,11 @@ struct WorldManifest {
     enum class Plays { Day, Night, Rain, Storm, Wind, Cloudy, Snow, Fog, Dawn, Dusk, Secret };
     Plays plays = Plays::Day;
     std::string moonEvent;
+    // "secret" with `coreSecret` instead: one of the app's core secrets (owner, 2026-12-15),
+    // such as the Cumberland Falls moonbow ("moonbow"). They live in the Viksen Dimension but
+    // are found and played whatever Dimension is on; their triggers are still being designed,
+    // so for now such a song never plays by itself (only the TestFlight Song Audition plays it).
+    std::string coreSecret;
     std::vector<WorldStem> stems;
     std::vector<WorldRule> rules;
     ConditionSet unlock;                  // when this World becomes available (empty = always)
@@ -79,6 +84,9 @@ std::optional<WorldManifest> parseWorld(const Json& j, std::string* error = null
 // A Dimension holds one or more songs. Single-song world.json files are a Dimension
 // with one song; multi-song files list them under "songs" (each with its own music,
 // stems, sections and rules). Songs carry ids "<dimension>/<song>".
+// The core secrets the app knows (core secrets are not moon events).
+bool isCoreSecretId(const std::string& id);
+
 // One position in a Dimension's standard layout (owner, 2026-11-07): "day", "storm",
 // "night-<phase>" for each of the eight phases, "secret-1".."secret-5", or any extra
 // slot a non-standard Dimension adds. A slot with no stems yet waits to be filled and

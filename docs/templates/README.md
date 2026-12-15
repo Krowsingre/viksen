@@ -19,6 +19,7 @@ Copy it to `apps/ios/Viksen/Resources/Worlds/<dimension-id>/world.json`, set `id
 | `wind` | while it is windy (`"plays": "wind"`) |
 | `cloudy` | while it is cloudy (`"plays": "cloudy"`) |
 | `secret-<event>` (11) | a moon event's hidden song, while the event is on where the listener is: `supermoon`, `rising-supermoon`, `micromoon`, `blue-moon`, `black-moon`, `harvest-moon`, `hunters-moon`, `total-lunar-eclipse`, `partial-lunar-eclipse`, `penumbral-lunar-eclipse`, `solar-eclipse` (`"plays": "secret"`, `"moonEvent"`) |
+| `secret-moonbow` (Viksen only) | a **core app secret** (`"plays": "secret"`, `"coreSecret": "moonbow"`): the Cumberland Falls moonbow. Core secrets live in the Viksen Dimension but are found and played whatever Dimension is on; their triggers are still being designed, so the song never plays by itself yet (the TestFlight Song Audition can play it) |
 
 Which song plays (the first that applies and has audio): a moon event's hidden song (the rarest event first), then thunderstorm (else rain), rain, snow, fog, wind, cloudy
 (weather plays day and night), then after dark tonight's phase song or the night song,

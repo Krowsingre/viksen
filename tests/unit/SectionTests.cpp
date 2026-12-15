@@ -187,7 +187,8 @@ TEST_CASE("worlds/built-in Dimensions parse; sections stay inside their songs") 
         {"viksen/the-dawn-before", 259.248},
         {"viksen/viksen-down", 296.55},
         {"viksen/full-moon-intensity", 249.24},
-        {"viksen/full-moon-intensity-rising-supermoon", 309.648}};
+        {"viksen/full-moon-intensity-rising-supermoon", 309.648},
+        {"viksen/moonbow-falls", 172.224}};
     int songs = 0;
     for (const auto& dir : fs::directory_iterator(root)) {
         std::ifstream in(dir.path() / "world.json");
@@ -214,7 +215,7 @@ TEST_CASE("worlds/built-in Dimensions parse; sections stay inside their songs") 
             ++songs;
         }
     }
-    CHECK(songs == 15);   // Viksen (11) + The Shatter Gardens (4); The Depths Have Spoken is held out
+    CHECK(songs == 16);   // Viksen (12, Moonbow Falls included) + The Shatter Gardens (4); The Depths Have Spoken is held out
 }
 
 namespace {
@@ -703,6 +704,67 @@ TEST_CASE("session/a moon event's hidden song plays first while the event is on"
     CHECK(songAt({"blueMoon"}, true) == "Song B");             // no song for this event: the weather song
 }
 
+TEST_CASE("session/a core secret's song never plays by itself while its trigger is being designed") {
+    Json j = twoSongDimension();
+    j["songs"][1]["plays"] = "night";
+    Json core = j["songs"][1]; core["slot"] = "secret-moonbow"; core["id"] = "mb"; core["title"] = "Moonbow";
+    core["plays"] = "secret"; core["coreSecret"] = "moonbow";
+    j["songs"].push_back(core);
+    auto d = parseDimension(j);
+    REQUIRE(d.has_value());
+    REQUIRE(d->songs.size() == 3);                                  // loaded (so the TestFlight audition can play it)
+    CHECK(d->songs[2].plays == WorldManifest::Plays::Secret);
+    CHECK(d->songs[2].coreSecret == "moonbow");
+    CHECK(d->songs[2].moonEvent.empty());
+    CHECK(worldToJson(d->songs[2])["coreSecret"] == "moonbow");     // survives a save and reload
+    CHECK(!worldToJson(d->songs[2]).contains("moonEvent"));
+    // Unknown core secrets, or both kinds at once, are refused.
+    CHECK(!parseDimension([&] { Json b = j; b["songs"][2]["coreSecret"] = "aurora"; return b; }()).has_value());
+    CHECK(!parseDimension([&] { Json b = j; b["songs"][2]["moonEvent"] = "supermoon"; return b; }()).has_value());
+    const double rate = 48000;
+    auto clip = std::make_shared<const AudioClip>(test::makeSine(rate, static_cast<int>(rate * 4), 330, 0.3f));
+    LiveSession::StemFileDecoder decode = [&](const std::string&, double, std::string&) -> std::unique_ptr<StemDecoder> {
+        return std::make_unique<ClipStemDecoder>(clip);
+    };
+    LiveSession s(rate, 256);
+    std::string err;
+    for (bool night : {false, true})
+        for (const std::vector<std::string>& events : {std::vector<std::string>{}, std::vector<std::string>{"moonbow"},
+                                                        std::vector<std::string>{"supermoon", "blueMoon"}}) {
+            ConditionContext c;
+            c.daysSinceUnixEpochUtc = 20000.25;
+            c.night = night;
+            c.moonEvents = events;
+            s.updateWorld(0, c);
+            const bool loaded = s.loadDimension(*d, decode, &err);
+            CHECK(loaded);
+            CHECK(s.worldStatus().songTitle != "Moonbow");
+            s.unloadWorld();
+        }
+}
+
+TEST_CASE("worlds/Viksen carries Moonbow Falls as a dormant core secret") {
+    namespace fs = std::filesystem;
+    std::ifstream input(fs::path(ATMOS_SOURCE_DIR) / "apps/ios/Viksen/Resources/Worlds/viksen/world.json");
+    REQUIRE(input.good());
+    const auto d = parseDimension(Json::parse(input));
+    REQUIRE(d);
+    const WorldManifest* mb = nullptr;
+    for (const auto& w : d->songs) if (w.id == "viksen/moonbow-falls") mb = &w;
+    REQUIRE(mb != nullptr);
+    CHECK(mb->name == "Moonbow Falls");
+    CHECK(mb->coreSecret == "moonbow");
+    CHECK(mb->stems.size() == 8);
+    CHECK(mb->tempo == 100.0);
+    CHECK(mb->key == "G minor");
+    CHECK(mb->barOffsetSeconds == 0.975);
+    CHECK(mb->loopFromSeconds == 0.0);
+    REQUIRE(mb->loopToSeconds.has_value());
+    CHECK(*mb->loopToSeconds == 172.224);                            // the whole song: no loop point
+    CHECK(!mb->breathingLoop.has_value());
+    for (const auto& sec : mb->sections) CHECK(sec.when.all.empty()); // labels only: nothing jumps
+}
+
 TEST_CASE("worlds/Viksen Full Moon and Rising Supermoon route as separate songs") {
     namespace fs = std::filesystem;
     std::ifstream input(fs::path(ATMOS_SOURCE_DIR) / "apps/ios/Viksen/Resources/Worlds/viksen/world.json");
@@ -727,6 +789,6 @@ TEST_CASE("worlds/Viksen Full Moon and Rising Supermoon route as separate songs"
     ctx.moonEvents = {"risingSupermoon", "supermoon"};
     session.updateWorld(0.0, ctx);
     REQUIRE(session.loadDimension(*d, decode));
-    CHECK(session.worldStatus().songTitle == "Full-Moon Intensity (Rising Supermoon)");
+    CHECK(session.worldStatus().songTitle == "Temple in Twilight");
     CHECK(session.worldStatus().stems.size() == 12);
 }
