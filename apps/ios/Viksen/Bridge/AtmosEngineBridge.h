@@ -134,6 +134,11 @@ typedef NS_ENUM(NSInteger, AtmosBusId) {
 // The loop point (song end back to its start): YES = the jump transition (echo/reverb
 // wash and sweep), NO = a clean 8 ms crossfade. Applies at once.
 - (void)setLoopTransitionFx:(BOOL)on;
+// Listening tests (TestFlight). Room forward: the room +6 dB, the music -6 dB. Room solo:
+// hold one room effect (RoomInstrument::Fx, 0..10), 11 = none (a little plain room only),
+// -1 = the arrangement.
+- (void)setRoomForward:(BOOL)on;
+- (void)setRoomSolo:(NSInteger)voice;
 
 // Requests permission if needed, reconfigures the session and restarts audio I/O.
 - (void)setMicEnabled:(BOOL)enabled completion:(void (^)(BOOL ok, NSString *_Nullable error))completion

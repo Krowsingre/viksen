@@ -18,13 +18,17 @@
 #include "engine/atmosphere/NoiseBed.h"
 #include "engine/audio/AudioBuffer.h"
 #include "engine/audio/CaptureTap.h"
+#include "engine/audio/ClipSequencer.h"
 #include "engine/audio/AudioClip.h"
 #include "engine/audio/Parameter.h"
 #include "engine/audio/SpscQueue.h"
 #include "engine/audio/WorldStreamPlayer.h"
+#include "engine/dsp/Biquad.h"
 #include "engine/dsp/Limiter.h"
 #include "engine/environment/FeatureExtractor.h"
+#include "engine/environment/MicConditioner.h"
 #include "engine/environment/MicTransform.h"
+#include "engine/environment/RoomInstrument.h"
 #include "engine/environment/RoomMemory.h"
 #include "engine/routing/Bus.h"
 
@@ -95,12 +99,14 @@ public:
     // Replays recent seconds of the room (RAM only) into the transformed-mic bus.
     // Wiped automatically whenever the mic stops being consumed.
     RoomMemory& roomMemory() noexcept { return roomMemory_; }
+    RoomInstrument& roomInstrument() noexcept { return roomInstrument_; }
 
     // ---- Explicit session recording tap ----
     CaptureTap& capture() noexcept { return capture_; }
 
     // ---- World music (streamed stems on the music bus) ----
     WorldStreamPlayer& worldPlayer() noexcept { return world_; }
+    ClipSequencer& clipSequencer() noexcept { return sequencer_; }
 
     // ---- Atmosphere generator (any thread) ----
     void setAtmosphereBedEnabled(bool enabled) noexcept { bedEnabled_.store(enabled, std::memory_order_relaxed); }
@@ -163,9 +169,17 @@ private:
     SafetyLimiter limiter_;
     NoiseBed bed_;
     FeatureExtractor features_;
+    std::atomic<float> musicCutoffTarget_{20000.0f};
+    float musicCutoff_ = 20000.0f;         // audio thread: smoothed per block
+    float musicCutoffSet_ = -1.0f;
+    Biquad musicLpL_, musicLpR_;
+    void filterMusic(int numFrames) noexcept;
+    MicConditioner micConditioner_;   // level control + limiter before the room becomes sound
+    RoomInstrument roomInstrument_;   // the room in key and on the beat (phase 3)
     MicTransform micTransform_;
     RoomMemory roomMemory_;
     WorldStreamPlayer world_;
+    ClipSequencer sequencer_;   // music built on the beat (phase 4)
     CaptureTap capture_;
     AudioBuffer captureMix_;        // partial mixes for capture modes other than FullMix
     SafetyLimiter captureLimiter_;
@@ -175,10 +189,21 @@ private:
     AudioBuffer mix_;
     std::vector<float> micMono_, micWet_, micWetR_;
     // Room blend ducking: the room steps back under loud music (0 = never, 1 = deeply).
-    std::atomic<float> roomDuckDepth_{0.6f};
+    std::atomic<float> roomDuckDepth_{0.0f};   // the room leads: no ducking unless a song asks
     float duckEnvDb_ = -90.0f;
+    std::atomic<bool> roomForward_{false};
+    float roomForwardNow_ = 0.0f;   // 0..1, audio thread
 public:
     void setRoomDuckDepth(float d) noexcept { roomDuckDepth_.store(d, std::memory_order_relaxed); }
+    float roomDuckDepth() const noexcept { return roomDuckDepth_.load(std::memory_order_relaxed); }
+    // Listening test (TestFlight): the room forward, the music back (room +6 dB, music
+    // -6 dB), gliding over ~0.5 s. The master limiter still guards the output.
+    void setRoomForward(bool on) noexcept { roomForward_.store(on, std::memory_order_relaxed); }
+    bool roomForward() const noexcept { return roomForward_.load(std::memory_order_relaxed); }
+    // A low-pass on the music (room instrument, phase 2): 20000 Hz = open (bypassed).
+    // Any thread; glides over ~80 ms.
+    void setMusicCutoffHz(float hz) noexcept { musicCutoffTarget_.store(hz, std::memory_order_relaxed); }
+    float musicCutoffHz() const noexcept { return musicCutoffTarget_.load(std::memory_order_relaxed); }
 private:
 
     SpscQueue<Command, 256> commands_;

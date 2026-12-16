@@ -20,6 +20,7 @@
 #include "engine/audio/AudioEngine.h"
 #include "engine/environment/MotionAnalyzer.h"
 #include "engine/reactive/EnvironmentStates.h"
+#include "core/worlds/MusicReactor.h"
 #include "core/worlds/WorldDirector.h"
 #include "core/worlds/WorldFeeder.h"
 #include "core/worlds/WorldLifecycle.h"
@@ -128,6 +129,14 @@ public:
     // clean short crossfade. On by default; applies at once to the playing Dimension.
     void setLoopTransitionFx(bool on);
     bool loopTransitionFx() const { return loopFx_; }
+    // Listening tests (TestFlight): the room forward (+6 dB) and the music back (-6 dB);
+    // one room-instrument voice alone (RoomInstrument::Voice; -1 = all). Kept across
+    // engine rebuilds.
+    void setRoomForward(bool on);
+    bool roomForward() const { return roomForward_; }
+    void setRoomSolo(int voice);
+    int roomSolo() const { return roomSolo_; }
+    int beatClipCount() const { return static_cast<int>(patterns_.size()); }   // phase 4 clips of the loaded song
     void setMicShiftHz(float hz);
     void setMicShiftMix(float mix);
     void setRoomMemoryEnabled(bool enabled);
@@ -203,6 +212,8 @@ private:
     SectionChoice lastChoice_;
     float transitionSpace_ = 0.5f;
     bool loopFx_ = true;
+    bool roomForward_ = false;
+    int roomSolo_ = -1;
     // Multi-song Dimensions.
     std::optional<DimensionManifest> dimension_;
     StemFileDecoder fileDecoder_;
@@ -220,6 +231,11 @@ private:
     void beginSongSwitch(int song, const ConditionContext& context, bool immediate);
     void finishSongSwitch();
     std::unique_ptr<WorldDirector> director_;
+    MusicReactor reactor_;            // room instrument phase 2: the moment drives the mix
+    std::vector<std::unique_ptr<SeqPattern>> patterns_, retiredPatterns_;   // phase 4 beat clips
+    void buildClips(const WorldManifest& world, std::vector<std::unique_ptr<StemDecoder>>& decoders);
+    uint32_t lastTransients_ = 0;
+    double onsetRate_ = 0.0;          // sudden sounds per second, smoothed
     std::unique_ptr<WorldLifecycle> lifecycle_;
     int64_t resumeFrame_ = 0;
     double worldSourceLength_ = 0.0;

@@ -82,9 +82,45 @@ final class EngineController {
             AppLog.info("Loop effect \(loopTransitionFx ? "on" : "off")")
         }
     }
+    /// Listening tests (owner, 2026-11-12), TestFlight only, not remembered: the room
+    /// forward (+6 dB) and the music back (-6 dB); and one room-instrument voice alone.
+    var testRoomForward = false {
+        didSet {
+            bridge.setRoomForward(testRoomForward)
+            AppLog.info("Test: room forward \(testRoomForward ? "on" : "off")")
+        }
+    }
+    /// The room blend's effects (engine RoomInstrument::Fx), for the listening test.
+    enum RoomVoice: Int, CaseIterable, Identifiable {
+        case all = -1, straight, grains, freqDream, delayDream, resonator, glitch, spiral, ripple, groove, memory, tune, none
+        var id: Int { rawValue }
+        var title: String {
+            switch self {
+            case .all: "The arrangement (all, in turn)"
+            case .straight: "Plain room"
+            case .grains: "Grains"
+            case .freqDream: "Frequency dream"
+            case .delayDream: "Delay dream"
+            case .resonator: "Resonator"
+            case .glitch: "Glitch"
+            case .spiral: "Spiral"
+            case .ripple: "Pitch ripple"
+            case .groove: "Groove (cut-up)"
+            case .memory: "Room memory"
+            case .tune: "Tune (app tone)"
+            case .none: "None (a little plain room only)"
+            }
+        }
+    }
+    var testRoomSolo: RoomVoice = .all {
+        didSet {
+            bridge.setRoomSolo(testRoomSolo.rawValue)
+            AppLog.info("Test: room voice \(testRoomSolo.title)")
+        }
+    }
     /// How loud the room is under the music while "Blend the room" is on (0...1). Each
     /// song sets the room's colour (echo, reverb, tone) itself.
-    var roomLevel: Float = UserDefaults.standard.object(forKey: "roomLevel") as? Float ?? 0.5 {
+    var roomLevel: Float = UserDefaults.standard.object(forKey: "roomLevel") as? Float ?? 0.85 {
         didSet { UserDefaults.standard.set(roomLevel, forKey: "roomLevel"); applyRoomBlend() }
     }
     var motionSensing = false { didSet { bridge.setMotionSensingEnabled(motionSensing) } }

@@ -12,7 +12,7 @@
       "title": "Lunar Promise",
       "music": {
         "tempo": 80,
-        "key": "",
+        "key": "B minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0.523,
         "loop": {
@@ -318,6 +318,61 @@
           "otherwiseDb": 0,
           "label": "Synth rises over loud surroundings"
         }
+      ],
+      "clips": [
+        {
+          "id": "perc-loop",
+          "stem": "percussion",
+          "fromBar": 62,
+          "beats": 4,
+          "pattern": "x...............",
+          "energy": [
+            0.55,
+            1
+          ],
+          "gainDb": -3,
+          "pan": 0
+        },
+        {
+          "id": "drum-fill",
+          "stem": "drums",
+          "fromBar": 78.5,
+          "beats": 2,
+          "pattern": "........................x.......",
+          "energy": [
+            0.4,
+            1
+          ],
+          "gainDb": -4,
+          "pan": 0
+        },
+        {
+          "id": "other-hit",
+          "stem": "other",
+          "fromBar": 97,
+          "beats": 1,
+          "pattern": "x...................x...........",
+          "energy": [
+            0.7,
+            1
+          ],
+          "gainDb": -6,
+          "pan": 0.4,
+          "chance": 0.6
+        },
+        {
+          "id": "keys-motif",
+          "stem": "keyboard",
+          "fromBar": 2,
+          "beats": 4,
+          "pattern": "x...............................",
+          "energy": [
+            0,
+            0.35
+          ],
+          "gainDb": -8,
+          "pan": -0.4
+        }
       ]
     },
     {
@@ -340,7 +395,7 @@
       "title": "Lunar Dark Promise",
       "music": {
         "tempo": 80,
-        "key": "",
+        "key": "B minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0.656,
         "loop": {
@@ -682,7 +737,7 @@
       "lunarPhase": "waxingCrescent",
       "music": {
         "tempo": 103,
-        "key": "",
+        "key": "B minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0.006,
         "loop": {
@@ -1011,7 +1066,7 @@
       "lunarPhase": "firstQuarter",
       "music": {
         "tempo": 63,
-        "key": "",
+        "key": "B minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0.188,
         "loop": {
@@ -1351,7 +1406,7 @@
       "lunarPhase": "waxingGibbous",
       "music": {
         "tempo": 70.5,
-        "key": "",
+        "key": "B minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0,
         "loop": {
@@ -1704,7 +1759,7 @@
       "title": "Full-Moon Intensity",
       "music": {
         "tempo": 91,
-        "key": "",
+        "key": "E minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0,
         "loop": {
@@ -2045,7 +2100,7 @@
       "lunarPhase": "lastQuarter",
       "music": {
         "tempo": 66,
-        "key": "",
+        "key": "E minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0,
         "loop": {
@@ -2710,7 +2765,7 @@
       "title": "Sanctuary in Rain",
       "music": {
         "tempo": 80,
-        "key": "",
+        "key": "B minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0.461,
         "loop": {
@@ -3051,7 +3106,7 @@
       "plays": "storm",
       "music": {
         "tempo": 80.5,
-        "key": "",
+        "key": "B minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0,
         "loop": {
@@ -3466,7 +3521,7 @@
       "title": "Temple in Twilight",
       "music": {
         "tempo": 92,
-        "key": "",
+        "key": "C minor",
         "beatsPerBar": 4,
         "barOffsetSeconds": 0,
         "loop": {

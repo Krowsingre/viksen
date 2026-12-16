@@ -30,9 +30,12 @@ void AudioEngine::prepare(const EngineConfig& config) {
     bed_.prepare(sr);
     bed_.setSeed(0xA7305u);
     features_.prepare(sr);
+    micConditioner_.prepare(sr);
+    roomInstrument_.prepare(sr);
     micTransform_.prepare(sr, config_.maxBlockSize);
     roomMemory_.prepare(sr);
     world_.prepare(sr, config_.maxBlockSize);
+    sequencer_.prepare(sr);
     capture_.prepare(static_cast<int>(sr * 6));
     captureMix_.setSize(2, config_.maxBlockSize);
     captureLimiter_.prepare(sr, -1.0f);
@@ -173,7 +176,7 @@ void AudioEngine::renderMic(const float* const* inputs, int numInputs, int numFr
     const bool active = micEnabled_.load(std::memory_order_relaxed) && inputs && numInputs > 0;
     micActive_.store(active, std::memory_order_relaxed);
     if (!active) {
-        if (micWasActive_) roomMemory_.forget(); // privacy: no room audio outlives the mic
+        if (micWasActive_) { roomMemory_.forget(); micConditioner_.reset(); roomInstrument_.reset(); } // privacy: no room audio outlives the mic
         micWasActive_ = false;
         return;
     }
@@ -197,15 +200,44 @@ void AudioEngine::renderMic(const float* const* inputs, int numInputs, int numFr
     AudioBuffer& raw = busBuffers_[static_cast<int>(Bus::MicRaw)];
     for (int i = 0; i < numFrames; ++i) { raw.channel(0)[i] += mono[i]; raw.channel(1)[i] += mono[i]; }
 
+    // The room as an instrument (phase 1): a steady, present level and a safety limiter
+    // before it is transformed or remembered. Quiet/loud detection above used the
+    // unconditioned level.
+    micConditioner_.process(mono, numFrames);
+
     micTransform_.process(mono, micWet_.data(), micWetR_.data(), numFrames);
     AudioBuffer& wet = busBuffers_[static_cast<int>(Bus::MicTransformed)];
     for (int i = 0; i < numFrames; ++i) { wet.channel(0)[i] += micWet_[i]; wet.channel(1)[i] += micWetR_[i]; }
 
+    roomInstrument_.processAdd(mono, wet.channel(0), wet.channel(1), numFrames);
+    roomMemory_.gate.store(roomInstrument_.memoryAmount(), std::memory_order_relaxed);   // its scene in the arrangement
     roomMemory_.capture(mono, numFrames);
     roomMemory_.renderAdd(wet, numFrames);
 }
 
+void AudioEngine::filterMusic(int numFrames) noexcept {
+    const float target = std::clamp(musicCutoffTarget_.load(std::memory_order_relaxed), 200.0f, 20000.0f);
+    // Glide in the log domain, about 80 ms.
+    const float k = 1.0f - std::exp(-static_cast<float>(numFrames) / (0.08f * static_cast<float>(config_.sampleRate)));
+    musicCutoff_ = std::exp(std::log(musicCutoff_) + k * (std::log(target) - std::log(musicCutoff_)));
+    if (musicCutoff_ > 19500.0f && target > 19500.0f) {   // open: bypass, ready to start clean
+        if (musicCutoffSet_ > 0) { musicLpL_.reset(); musicLpR_.reset(); musicCutoffSet_ = -1.0f; }
+        return;
+    }
+    if (std::fabs(musicCutoff_ - musicCutoffSet_) > 0.5f) {
+        musicLpL_.setup(Biquad::Type::LowPass, config_.sampleRate, musicCutoff_, 0.707);
+        musicLpR_.setup(Biquad::Type::LowPass, config_.sampleRate, musicCutoff_, 0.707);
+        musicCutoffSet_ = musicCutoff_;
+    }
+    AudioBuffer& music = busBuffers_[static_cast<int>(Bus::Music)];
+    for (int i = 0; i < numFrames; ++i) {
+        music.channel(0)[i] = musicLpL_.process(music.channel(0)[i]);
+        music.channel(1)[i] = musicLpR_.process(music.channel(1)[i]);
+    }
+}
+
 void AudioEngine::sumToMaster(int numFrames) noexcept {
+    filterMusic(numFrames);
     mix_.clear(numFrames);
     const CaptureMode cmode = capture_.mode();
     const bool partial = cmode == CaptureMode::WithoutMic || cmode == CaptureMode::AtmosphereOnly || cmode == CaptureMode::MicOnly;
@@ -224,15 +256,26 @@ void AudioEngine::sumToMaster(int numFrames) noexcept {
         const float amount = std::clamp((duckEnvDb_ + 30.0f) / 24.0f, 0.0f, 1.0f);
         duck = 1.0f - roomDuckDepth_.load(std::memory_order_relaxed) * amount;
     }
+    // Room forward (listening test): glide toward +6 dB room / -6 dB music, ~0.5 s.
+    const float fwdTarget = roomForward_.load(std::memory_order_relaxed) ? 1.0f : 0.0f;
+    const float fwdFrom = roomForwardNow_;
+    roomForwardNow_ += (1.0f - std::exp(-static_cast<float>(numFrames) / (0.5f * static_cast<float>(config_.sampleRate)))) * (fwdTarget - roomForwardNow_);
+    if (std::fabs(roomForwardNow_ - fwdTarget) < 1e-4f) roomForwardNow_ = fwdTarget;
     for (int b = 0; b < kNumBuses; ++b) {
         BusState& bs = buses_[b];
         const bool muted = bs.muted.load(std::memory_order_relaxed);
         bs.gain.beginBlock();
         AudioBuffer& src = busBuffers_[b];
         float peak = 0.0f;
-        const float busDuck = (b == static_cast<int>(Bus::MicRaw) || b == static_cast<int>(Bus::MicTransformed)) ? duck : 1.0f;
+        const bool room = b == static_cast<int>(Bus::MicRaw) || b == static_cast<int>(Bus::MicTransformed);
+        const bool music = b == static_cast<int>(Bus::Music);
+        const float busDuck = room ? duck : 1.0f;
+        // Room forward: +6 dB on the room, -6 dB on the music, ramped across the block.
+        const float fwdA = room ? 1.0f + fwdFrom : music ? 1.0f - 0.5f * fwdFrom : 1.0f;
+        const float fwdB = room ? 1.0f + roomForwardNow_ : music ? 1.0f - 0.5f * roomForwardNow_ : 1.0f;
+        const float fwdStep = (fwdB - fwdA) / static_cast<float>(std::max(1, numFrames));
         for (int i = 0; i < numFrames; ++i) {
-            const float g = bs.gain.next() * (muted ? 0.0f : 1.0f) * busDuck;
+            const float g = bs.gain.next() * (muted ? 0.0f : 1.0f) * busDuck * (fwdA + fwdStep * static_cast<float>(i));
             const float l = src.channel(0)[i] * g;
             const float r = src.channel(1)[i] * g;
             mix_.channel(0)[i] += l;
@@ -355,6 +398,7 @@ void AudioEngine::processBlock(const float* const* inputs, int numInputs,
 
     // World music streams independently of the song transport.
     world_.processAdd(busBuffers_[static_cast<int>(Bus::Music)], numFrames);
+    sequencer_.processAdd(busBuffers_[static_cast<int>(Bus::Music)], numFrames);
 
     if (bedEnabled_.load(std::memory_order_relaxed)) bed_.processAdd(busBuffers_[static_cast<int>(Bus::Atmosphere)], numFrames);
 

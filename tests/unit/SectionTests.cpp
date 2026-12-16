@@ -96,7 +96,7 @@ TEST_CASE("worlds/planner jumps on the grid, flows in order, loops when composed
     CHECK(p.decide(4 * bar) == 8 * bar);
 }
 
-TEST_CASE("session/adaptive sections: moving plays the drive part, with a crossfade, and reports why") {
+TEST_CASE("session/no jumps by default: the song plays straight through whatever the moment") {
     auto w = parseWorld(sectionWorld());
     REQUIRE(w.has_value());
     // Distinct content per section: 220 Hz in calm parts, 880 Hz in drive (bars 4-8 = 8-16 s).
@@ -138,29 +138,15 @@ TEST_CASE("session/adaptive sections: moving plays the drive part, with a crossf
         }
     };
     run(3.0);
-    auto st = s.worldStatus();
-    CHECK(st.adaptive);
-    CHECK(!st.composed);
-    CHECK(st.sectionTitle == "Calm");
-    // Start moving: within a couple of bars (plus the feeder's lead) the drive part plays.
+    CHECK(s.worldStatus().composed);
+    // Start moving: a part would have jumped to the drive section; now the song just plays on.
     ctx.env.still = false;
     ctx.env.moving = true;
     run(9.0);
-    st = s.worldStatus();
-    CHECK(st.sectionTitle == "Drive");
-    CHECK(st.sectionLabel == "You are moving");
-    CHECK(st.positionSeconds >= 8.0 && st.positionSeconds < 16.0);
-    CHECK(st.sectionJumps >= 1);
-    // Zero crossings over the last block: ~880 Hz content, not 220 Hz.
-    int crossings = 0;
-    for (int i = 1; i < 256; ++i) crossings += (l[i - 1] < 0) != (l[i] < 0);
-    CHECK(crossings >= 7);                     // 880 Hz -> ~9 per 256 frames at 48 kHz; 220 Hz -> ~2
-    // Still again: back to a calm part.
-    ctx.env.moving = false;
-    ctx.env.still = true;
-    run(9.0);
-    st = s.worldStatus();
-    CHECK(st.sectionTitle == "Calm again" || st.sectionTitle == "Calm");
+    const auto st = s.worldStatus();
+    CHECK(st.composed);
+    CHECK(st.sectionJumps == 0);
+    CHECK(st.positionSeconds >= 11.0);   // 12 s played, minus the feeder's lead: straight through
     s.unloadWorld();
 }
 
@@ -252,7 +238,7 @@ TEST_CASE("worlds/multi-song Dimension parses; single-song files are one-song Di
     CHECK(!parseDimension(bad).has_value());
 }
 
-TEST_CASE("session/multi-song Dimension: moving changes the song; a finished song hands over") {
+TEST_CASE("session/multi-song Dimension: moving never changes the song; a finished song hands over") {
     auto d = parseDimension(twoSongDimension());
     REQUIRE(d.has_value());
     const double rate = 48000;
@@ -294,23 +280,23 @@ TEST_CASE("session/multi-song Dimension: moving changes the song; a finished son
     CHECK(st.songCount == 2);
     CHECK(st.songIndex == 0);
     CHECK(st.songTitle == "Song A");
-    // Start moving: song A has no moving part, song B does -> after a hold and a fade, song B.
+    // Start moving: song B has a part for moving, but nothing jumps (owner): song A plays on.
     ctx.env.still = false;
     ctx.env.moving = true;
-    run(10.0);
+    run(4.0);
+    st = s.worldStatus();
+    CHECK(st.songIndex == 0);
+    CHECK(st.songTitle == "Song A");
+    CHECK(st.songSwitches == 0);
+    CHECK(st.composed);
+    // Song A plays to its end (8 s), then song B follows from its top.
+    run(6.0);
     st = s.worldStatus();
     CHECK(st.songIndex == 1);
     CHECK(st.songTitle == "Song B");
-    CHECK(st.sectionTitle == "Drive");
     CHECK(st.stems.size() == 2);
     CHECK(st.playing);
-    // Senses off (composed): song B plays to its end (8 s), then song A follows.
-    ctx.env.motionAvailable = false;
-    ctx.env.moving = false;
-    run(12.0);
-    st = s.worldStatus();
-    CHECK(st.songIndex == 0);
-    CHECK(st.songSwitches >= 2);
+    CHECK(st.songSwitches >= 1);
     // Leaving during a song stops for good.
     s.stopWorld(true);
     run(1.0);
@@ -344,54 +330,6 @@ TEST_CASE("worlds/transition wash rings on, fades to silence, stays bounded; the
     std::vector<float> out(in), inc(static_cast<size_t>(n) * 2, 0.25f);
     submergeCrossfade(out.data(), inc.data(), n, rate);
     CHECK(std::fabs(inc[static_cast<size_t>(2 * (n - 1))] - 0.25f) < 0.02f);
-}
-
-TEST_CASE("session/a crossfade longer than the stream buffer never stalls the stream") {
-    // 60 BPM, 4-beat crossfade = 4 s at 48 kHz, longer than the ~2.7 s stream ring.
-    Json j = sectionWorld();
-    j["music"]["tempo"] = 60;
-    j["adaptive"] = {{"jumpEveryBars", 1}, {"minStayBars", 1}, {"crossfadeBeats", 4}};
-    j["sections"][0]["toBar"] = 3;
-    j["sections"][1]["fromBar"] = 3;
-    j["sections"][1]["toBar"] = 6;
-    j["sections"][2]["fromBar"] = 6;
-    j["sections"][2]["toBar"] = 9;
-    auto w = parseWorld(j);
-    REQUIRE(w.has_value());
-    const double rate = 48000;
-    auto clip = std::make_shared<const AudioClip>(test::makeSine(rate, static_cast<int>(rate * 40), 220, 0.3f));
-    StemDecoderFactory factory = [&](double, std::string&) {
-        std::vector<std::unique_ptr<StemDecoder>> v;
-        v.push_back(std::make_unique<ClipStemDecoder>(clip));
-        return v;
-    };
-    LiveSession s(rate, 256);
-    s.setWorldSpatialEnabled(false);
-    REQUIRE(s.loadWorld(*w, factory));
-    ConditionContext ctx;
-    ctx.env.motionAvailable = true;
-    ctx.env.still = true;
-    s.updateWorld(0, ctx);
-    s.startWorld(true);
-    std::vector<float> l(256), r(256);
-    float* outs[2] = {l.data(), r.data()};
-    uint64_t starved = 0;
-    bool heardDrive = false;
-    for (int i = 0; i < static_cast<int>(30 * rate / 256); ++i) {
-        if (i == static_cast<int>(2 * rate / 256)) { ctx.env.still = false; ctx.env.moving = true; }   // force a jump
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-        while (s.engine().worldPlayer().readableFrames() < 256 && std::chrono::steady_clock::now() < deadline)
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        if (s.engine().worldPlayer().readableFrames() < 256) ++starved;
-        s.updateWorld(256.0 / rate, ctx);
-        s.engine().process(nullptr, 0, outs, 2, 256);
-        if (i % 64 == 0) heardDrive = heardDrive || s.worldStatus().sectionTitle == "Drive";
-    }
-    const auto st = s.worldStatus();
-    CHECK(st.sectionJumps >= 1);
-    CHECK(starved == 0);                       // the stream kept flowing through the long crossfade
-    CHECK(heardDrive);                         // the jump to the moving part was heard (when it ends depends on timing)
-    s.unloadWorld();
 }
 
 TEST_CASE("session/lunar Dimension: day track by day, tonight's lunar song after dark") {

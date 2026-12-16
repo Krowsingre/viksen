@@ -2,12 +2,15 @@
 add_library(atmos_engine STATIC
   audio/AudioEngine.cpp
   audio/WorldStreamPlayer.cpp
+  audio/ClipSequencer.cpp
   audio/CaptureTap.cpp
   spatial/BinauralFactory.cpp
   spatial/SteamAudioRenderer.cpp
   dsp/Limiter.cpp
   dsp/Resampler.cpp
   environment/FeatureExtractor.cpp
+  environment/MicConditioner.cpp
+  environment/RoomInstrument.cpp
   environment/MicTransform.cpp
   atmosphere/NoiseBed.cpp
   spatial/InterimStereoPanner.cpp

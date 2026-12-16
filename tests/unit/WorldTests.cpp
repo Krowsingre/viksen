@@ -352,3 +352,56 @@ TEST_CASE("worlds/breathing loop and optional tail edit round trip") {
     j["music"]["loop"]["breathing"]["tailStems"] = {"unknown"};
     CHECK(!parseWorld(j).has_value());
 }
+
+TEST_CASE("session/room instrument: a song brings room memory in and does not duck the room") {
+    auto w = parseWorld(demoWorldJson());
+    REQUIRE(w.has_value());
+    auto clip = std::make_shared<const AudioClip>(test::makeSine(48000, 48000 * 4, 220, 0.3f));
+    StemDecoderFactory factory = [&](double, std::string&) {
+        std::vector<std::unique_ptr<StemDecoder>> v;
+        for (int i = 0; i < 2; ++i) v.push_back(std::make_unique<ClipStemDecoder>(clip));
+        return v;
+    };
+    LiveSession s(48000, 512);
+    std::string err;
+    REQUIRE(s.loadWorld(*w, factory, &err));
+    CHECK(s.settings().roomMemoryEnabled);
+    CHECK(s.engine().roomMemory().enabled());
+    CHECK(s.engine().roomDuckDepth() == 0.0f);
+    auto& ri = s.engine().roomInstrument();
+    CHECK(ri.dry.load() == 0.3f);
+    CHECK(s.engine().micTransform().level.get() == 0.0f);   // the room instrument makes the room blend
+    // A song can still ask for its own room colour, including no memory and some ducking,
+    // and set each room voice (out of range is clamped).
+    Json j = demoWorldJson();
+    j["roomBlend"] = {{"memory", 0.0}, {"duck", 0.5}, {"dry", 0.5}, {"level", 0.8},
+                      {"scenes", Json::array({{{"fx", "grains"}, {"bars", 4}}, {{"fx", Json::array({"resonator", "straight", "nope"})}, {"bars", 6}}})}};
+    auto quiet = parseWorld(j);
+    REQUIRE(quiet.has_value());
+    REQUIRE(s.loadWorld(*quiet, factory, &err));
+    CHECK(!s.engine().roomMemory().enabled());
+    CHECK(s.engine().roomDuckDepth() == 0.5f);
+    CHECK(ri.dry.load() == 0.5f);
+    CHECK(ri.level.load() == 0.8f);
+}
+
+TEST_CASE("session/a song's beat clips are cut from its stems when it loads") {
+    Json j = demoWorldJson();
+    j["clips"] = Json::array({
+        {{"stem", "keys"}, {"fromBar", 0}, {"beats", 2}, {"pattern", "x..............."}, {"energy", {0.5, 1.0}}},
+        {{"stem", "nope"}, {"fromBar", 0}, {"beats", 2}, {"pattern", "x..............."}},          // unknown stem: skipped
+        {{"stem", "keys"}, {"fromBar", 0}, {"beats", 2}, {"pattern", "x.."}}});                    // bad pattern: skipped
+    auto w = parseWorld(j);
+    REQUIRE(w.has_value());
+    auto clip = std::make_shared<const AudioClip>(test::makeSine(48000, 48000 * 4, 220, 0.3f));
+    StemDecoderFactory factory = [&](double, std::string&) {
+        std::vector<std::unique_ptr<StemDecoder>> v;
+        for (int i = 0; i < 2; ++i) v.push_back(std::make_unique<ClipStemDecoder>(clip));
+        return v;
+    };
+    LiveSession s(48000, 512);
+    std::string err;
+    REQUIRE(s.loadWorld(*w, factory, &err));
+    CHECK(s.beatClipCount() == 1);
+    s.unloadWorld();
+}

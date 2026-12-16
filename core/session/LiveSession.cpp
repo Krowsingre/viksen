@@ -73,8 +73,20 @@ void LiveSession::rebuild(double sampleRate, int maxBlockSize) {
     if (recorder_.recording()) { recorder_.stop(); recordingInterrupted_ = true; }
     engine_ = std::make_unique<AudioEngine>();
     applySettings(); // before prepare(): smoothers start at their targets
+    engine_->setRoomForward(roomForward_);
+    engine_->roomInstrument().solo.store(roomSolo_);
     engine_->prepare({sampleRate, maxBlockSize});
     if (original_) engine_->setLayer(kTrackSlot, prepareClipForEngine(*original_, sampleRate), Bus::Music, 0);
+    // The song's room colour, room instrument and beat clips belong to the new engine too
+    // (the clips are cut again at the new rate).
+    if (world_) {
+        applyRoomBlend(*world_);
+        if (worldFactory_) {
+            std::string err;
+            auto decoders = worldFactory_(sampleRate, err);
+            if (decoders.size() == world_->stems.size()) buildClips(*world_, decoders);
+        }
+    }
     if (worldWasPlaying) startFeeder(static_cast<int64_t>(resumeSeconds * sampleRate), nullptr);
 }
 
@@ -153,6 +165,11 @@ void LiveSession::setBedEnabled(bool e) { settings_.bedEnabled = e; engine_->set
 void LiveSession::setBedLevel(float v) { settings_.bedLevel = v; engine_->atmosphereBed().level.set(v); }
 void LiveSession::setBedColourHz(float v) { settings_.bedColourHz = v; engine_->atmosphereBed().colourHz.set(v); }
 void LiveSession::setMicToneHz(float v) { settings_.micToneHz = v; engine_->micTransform().cutoffHz.set(v); }
+void LiveSession::setRoomForward(bool on) { roomForward_ = on; engine_->setRoomForward(on); }
+void LiveSession::setRoomSolo(int voice) {
+    roomSolo_ = voice >= 0 && voice <= RoomInstrument::kFxCount ? voice : -1;
+    engine_->roomInstrument().solo.store(roomSolo_);
+}
 void LiveSession::setLoopTransitionFx(bool on) {
     loopFx_ = on;
     if (feeder_) feeder_->setLoopFx(on);
@@ -221,7 +238,9 @@ bool LiveSession::startFeeder(int64_t fromFrame, std::string* error) {
         const int64_t gridStart = static_cast<int64_t>(std::llround(world_->barOffsetSeconds * rate));
         planner_ = std::make_shared<SectionPlanner>(std::move(frames), static_cast<int64_t>(std::llround(bar * world_->jumpEveryBars * rate)),
                                                     std::max(loopStart, gridStart), end,
-                                                    static_cast<int64_t>(std::llround(bar * world_->minStayBars * rate)));
+                                                    // Room instrument phase 2: the mix now answers the moment at
+                                                    // once, so parts change half as often (twice the stay).
+                                                    static_cast<int64_t>(std::llround(bar * world_->minStayBars * 2.0 * rate)));
         // At most 6 s: blends are written in chunks (any length is safe), but their
         // scratch memory grows with length x stems.
         crossfade = static_cast<int64_t>(std::llround(std::min(6.0, beat * world_->crossfadeBeats) * rate));
@@ -259,10 +278,13 @@ bool LiveSession::loadWorld(const WorldManifest& world, StemDecoderFactory facto
     return loadSong(world, std::move(factory), error);
 }
 
-// Room blend (owner, 2026-11-05): the room's echo falls on the song's beat (three
-// quarters of a beat unless the song says otherwise) and each song can set its own room
-// colour under "roomBlend": echoBeats, feedback, reverb, tone (Hz), shiftHz, shiftMix,
-// duck (0..1, how far the room steps back under loud music).
+// Room blend (owner, 2026-11-05; room instrument phase 1, 2026-11-12): the room's echo
+// falls on the song's beat (three quarters of a beat unless the song says otherwise) and
+// each song can set its own room colour under "roomBlend": echoBeats, feedback, reverb,
+// tone (Hz), shiftHz, shiftMix, memory (room memory level 0..1, 0 = off), memoryPitch
+// (semitones), duck (0..1, how far the room steps back under loud music). The room now
+// leads: bright, a little shifted, with room memory on and no ducking unless a song
+// asks for it.
 void LiveSession::applyRoomBlend(const WorldManifest& w) {
     auto& m = engine_->micTransform();
     const Json rb = w.extra.contains("roomBlend") && w.extra["roomBlend"].is_object() ? w.extra["roomBlend"] : Json::object();
@@ -270,10 +292,42 @@ void LiveSession::applyRoomBlend(const WorldManifest& w) {
     m.echoSeconds.set(static_cast<float>(std::clamp(beat * rb.value("echoBeats", 0.75), 0.05, 1.9)));
     m.feedback.set(rb.value("feedback", 0.42f));
     m.reverbMix.set(rb.value("reverb", 0.4f));
-    m.cutoffHz.set(rb.value("tone", 2600.0f));
+    m.cutoffHz.set(rb.value("tone", 7000.0f));
     m.shiftHz.set(rb.value("shiftHz", -120.0f));
-    m.shiftMix.set(rb.value("shiftMix", 0.0f));
-    engine_->setRoomDuckDepth(rb.value("duck", 0.6f));
+    m.shiftMix.set(rb.value("shiftMix", 0.25f));
+    engine_->setRoomDuckDepth(rb.value("duck", 0.0f));
+    // Room memory: the last seconds of the room replayed, slowed, as drifting voices.
+    // In memory only, wiped when the microphone stops; heard only with the room blended in.
+    settings_.roomMemoryLevel = rb.value("memory", 0.5f);
+    settings_.roomMemoryPitch = rb.value("memoryPitch", -12.0f);
+    settings_.roomMemoryEnabled = settings_.roomMemoryLevel > 0.0f;
+    engine_->roomMemory().level.set(settings_.roomMemoryLevel);
+    engine_->roomMemory().pitchSemitones.store(settings_.roomMemoryPitch);
+    engine_->roomMemory().setEnabled(settings_.roomMemoryEnabled);
+    // The room blend, arranged the way the studied dreams arrange it: one room effect at a
+    // time for some bars, with a little plain room underneath. A song can give its own
+    // arrangement: "scenes": [{"fx": "grains" or ["grains", "straight"], "bars": 12}, ...].
+    // The room instrument makes the whole room sound, so the plain room transform is silent.
+    m.level.set(0.0f);
+    auto& ri = engine_->roomInstrument();
+    ri.level.store(std::clamp(rb.value("level", 1.0f), 0.0f, 2.0f));
+    ri.dry.store(std::clamp(rb.value("dry", 0.3f), 0.0f, 1.0f));
+    std::vector<RoomInstrument::Scene> scenes;
+    if (rb.contains("scenes") && rb["scenes"].is_array())
+        for (const auto& sc : rb["scenes"]) {
+            if (!sc.is_object()) continue;
+            RoomInstrument::Scene scene;
+            scene.bars = std::clamp(sc.value("bars", 12), 1, 256);
+            auto addFx = [&](const Json& f) {
+                if (!f.is_string()) return;
+                if (const int i = RoomInstrument::fxFromName(f.get<std::string>()); i >= 0) scene.fx = static_cast<uint16_t>(scene.fx | (1u << i));
+            };
+            if (sc.contains("fx")) { if (sc["fx"].is_array()) for (const auto& f : sc["fx"]) addFx(f); else addFx(sc["fx"]); }
+            if (scene.fx != 0 && scenes.size() < static_cast<size_t>(RoomInstrument::kMaxScenes)) scenes.push_back(scene);
+        }
+    ri.setScenes(scenes.empty() ? RoomInstrument::defaultScenes() : scenes);
+    ri.setScale(RoomInstrument::scaleForKey(w.key), RoomInstrument::rootForKey(w.key));
+    ri.setClock(0.0, 0.0);   // until the song's position is known
 }
 
 bool LiveSession::loadSong(const WorldManifest& world, StemDecoderFactory factory, std::string* error) {
@@ -287,6 +341,11 @@ bool LiveSession::loadSong(const WorldManifest& world, StemDecoderFactory factor
     worldAuthored_ = world;
     worldFactory_ = std::move(factory);
     director_ = std::make_unique<WorldDirector>(world);
+    {
+        std::vector<std::string> ids;
+        for (const auto& st : world.stems) ids.push_back(st.id);
+        reactor_.configure(ids, world.extra.contains("react") ? world.extra["react"] : Json::object());
+    }
     resumeFrame_ = 0;
     lastChoice_ = SectionChoice{};
     // Validate that the audio opens now rather than on first play.
@@ -300,7 +359,57 @@ bool LiveSession::loadSong(const WorldManifest& world, StemDecoderFactory factor
     int64_t frames = 0;
     for (const auto& stem : probe) frames = std::max(frames, stem->lengthFrames());
     worldSourceLength_ = static_cast<double>(frames) / sampleRate();
+    buildClips(world, probe);
     return true;
+}
+
+// Music built on the beat (phase 4): the song's "clips", each a slice of one of its stems
+// re-triggered by a 16-step (one bar) or 32-step (two bars) pattern within an energy range:
+//   {"stem": "percussion", "fromBar": 62, "beats": 4, "pattern": "x...............",
+//    "energy": [0.55, 1.0], "gainDb": -3, "pan": 0, "chance": 1}
+// Bars count from the song's bar offset. The slices are cut now, on the control thread.
+void LiveSession::buildClips(const WorldManifest& world, std::vector<std::unique_ptr<StemDecoder>>& decoders) {
+    auto& seq = engine_->clipSequencer();
+    seq.clearPatterns();
+    retiredPatterns_ = std::move(patterns_);   // kept alive until the next song: voices may still read them
+    patterns_.clear();
+    if (!world.extra.contains("clips") || !world.extra["clips"].is_array()) return;
+    const double rate = sampleRate();
+    const double beat = 60.0 / std::max(1.0, world.tempo);
+    for (const auto& c : world.extra["clips"]) {
+        if (patterns_.size() >= static_cast<size_t>(ClipSequencer::kSlots) || !c.is_object()) break;
+        const int stem = world.stemIndex(c.value("stem", std::string{}));
+        if (stem < 0 || stem >= static_cast<int>(decoders.size())) continue;
+        const std::string pattern = c.value("pattern", std::string{});
+        if (pattern.size() != 16 && pattern.size() != 32) continue;
+        const double from = world.barOffsetSeconds + c.value("fromBar", 0.0) * world.beatsPerBar * beat;
+        const int frames = static_cast<int>(std::llround(std::clamp(c.value("beats", 4.0), 0.25, 16.0) * beat * rate));
+        auto& d = *decoders[static_cast<size_t>(stem)];
+        if (!d.seek(static_cast<int64_t>(std::llround(from * rate)))) continue;
+        std::vector<float> lr(static_cast<size_t>(frames) * 2, 0.0f);
+        const int got = d.read(lr.data(), frames);
+        if (got <= 0) continue;
+        auto clip = std::make_shared<AudioClip>();
+        clip->sampleRate = rate;
+        clip->samples.setSize(2, got);
+        for (int i = 0; i < got; ++i) {
+            clip->samples.channel(0)[i] = lr[static_cast<size_t>(2 * i)];
+            clip->samples.channel(1)[i] = lr[static_cast<size_t>(2 * i + 1)];
+        }
+        auto p = std::make_unique<SeqPattern>();
+        p->clip = clip;
+        p->length = static_cast<int>(pattern.size());
+        for (size_t i = 0; i < pattern.size(); ++i) p->steps[i] = pattern[i] == 'x' || pattern[i] == 'X';
+        p->gain = std::pow(10.0f, c.value("gainDb", 0.0f) / 20.0f);
+        p->pan = c.value("pan", 0.0f);
+        if (c.contains("energy") && c["energy"].is_array() && c["energy"].size() == 2) {
+            p->energyMin = c["energy"][0].get<float>();
+            p->energyMax = c["energy"][1].get<float>();
+        }
+        p->chance = std::clamp(c.value("chance", 1.0f), 0.0f, 1.0f);
+        seq.setPattern(static_cast<int>(patterns_.size()), p.get());
+        patterns_.push_back(std::move(p));
+    }
 }
 
 StemDecoderFactory LiveSession::songFactory(int song) const {
@@ -430,31 +539,15 @@ void LiveSession::updateSongChoice(double dt, const ConditionContext& context) {
         beginSongSwitch((song_ + 1) % n, context, true);
         return;
     }
-    int candidate = -1;
-    if (lastChoice_.composed) {
-        for (int k = 1; k < n && candidate < 0; ++k) {
-            const int i = (song_ + k) % n;
-            if (!chooseSections(dimension_->songs[static_cast<size_t>(i)].sections, context).composed) candidate = i;
-        }
-    }
-    if (candidate != candidate_) { candidate_ = candidate; candidateFor_ = 0; return; }
-    if (candidate_ < 0) return;
-    candidateFor_ += dt;
-    const double bar = 60.0 / std::max(1.0, world_->tempo) * world_->beatsPerBar;
-    if (candidateFor_ >= std::max(4.0, bar * world_->minStayBars)) beginSongSwitch(candidate_, context, false);
+    // No song changes for the listener's mood (owner: no jumping): a song changes only at its end.
 }
 
 void LiveSession::beginSongSwitch(int song, const ConditionContext& context, bool immediate) {
     switchTo_ = song;
     candidate_ = -1;
     candidateFor_ = 0;
-    // Start the next song at a part that suits now (or from the top when composed).
-    const auto& next = dimension_->songs[static_cast<size_t>(song)];
-    const SectionChoice ch = chooseSections(next.sections, context);
+    // The next song starts from its top (owner: no jumping within a song).
     switchFromSeconds_ = 0;
-    if (!ch.composed)
-        for (size_t i = 0; i < next.sections.size(); ++i)
-            if ((ch.acceptable >> i & 1) && (ch.preferred == 0 || (ch.preferred >> i & 1))) { switchFromSeconds_ = next.sections[i].fromSeconds; break; }
     LifecycleTiming t;
     t.fadeInSeconds = 3.0;
     t.fadeOutSeconds = immediate ? 0.05 : 3.0;   // after a natural ending there is nothing left to fade
@@ -481,6 +574,11 @@ void LiveSession::finishSongSwitch() {
 
 void LiveSession::unloadWorld() {
     stopFeeder();
+    engine_->clipSequencer().clearPatterns();
+    engine_->clipSequencer().master.store(0.0f);
+    engine_->clipSequencer().setClock(0.0, 0.0);
+    engine_->roomInstrument().setClock(0.0, 0.0);
+    engine_->setMusicCutoffHz(20000.0f);
     for (int i = 0; i < WorldStreamPlayer::kMaxStems; ++i) engine_->worldPlayer().setStemGain(i, 0.0f);
     world_.reset();
     inSongAudition_ = false;
@@ -558,14 +656,43 @@ void LiveSession::updateWorld(double dt, const ConditionContext& context) {
         if (feeder_) feeder_->setTransitionSpace(transitionSpace_);
     }
     if (!world_->sections.empty()) {
-        lastChoice_ = chooseSections(world_->sections, context);
+        lastChoice_ = SectionChoice{};   // no jumping (owner): every song plays as composed, start to end
         if (planner_) planner_->setChoice(lastChoice_);
     }
     updateSongChoice(dt, context);
+    // The moment drives the mix (phase 2): room loudness and busyness, movement, workout.
+    {
+        const EnvironmentFeatures f = engine_->environmentFeatures();
+        const uint32_t onsets = f.transientCount - lastTransients_;
+        lastTransients_ = f.transientCount;
+        if (dt > 0) onsetRate_ += (1.0 - std::exp(-dt / 2.0)) * (std::min<double>(onsets, 50) / dt - onsetRate_);
+        ReactorInputs in;
+        in.adaptive = context.adaptive;
+        in.micActive = context.micActive;
+        in.roomLevelDb = f.levelDb;
+        in.onsetsPerSecond = static_cast<float>(onsetRate_);
+        in.motionAvailable = context.env.motionAvailable;
+        in.activity = context.env.activity;
+        in.intensity = context.intensity;
+        reactor_.update(dt, in);
+        engine_->setMusicCutoffHz(reactor_.cutoffHz());
+        // The room instrument and the beat clips follow the song's beat and the moment's
+        // energy. Without any cue the clips rest: the song plays as written.
+        auto& ri = engine_->roomInstrument();
+        auto& seq = engine_->clipSequencer();
+        seq.energy.store(reactor_.engaged() ? static_cast<float>(reactor_.energy()) : -1.0f);
+        if (feeder_ && world_->tempo > 0) {
+            const double seconds = static_cast<double>(feeder_->playbackFrame()) / feeder_->rate();
+            const double beatNow = (seconds - world_->barOffsetSeconds) * world_->tempo / 60.0;
+            ri.setClock(beatNow, world_->tempo);
+            seq.setClock(beatNow, world_->tempo);
+        }
+    }
     lifecycle_->update(true, dt);
     const float master = static_cast<float>(lifecycle_->gain());
+    engine_->clipSequencer().master.store(master);
     for (int i = 0; i < director_->stemCount(); ++i)
-        engine_->worldPlayer().setStemGain(i, director_->linearGain(i) * master);
+        engine_->worldPlayer().setStemGain(i, director_->linearGain(i) * reactor_.stemGain(i) * master);
     updateOrganicSpatial(dt);
     if (lifecycle_->finished() && switchTo_ >= 0) {
         finishSongSwitch();
