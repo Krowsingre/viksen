@@ -542,7 +542,7 @@ void LiveSession::updateSongChoice(double dt, const ConditionContext& context) {
     // No song changes for the listener's mood (owner: no jumping): a song changes only at its end.
 }
 
-void LiveSession::beginSongSwitch(int song, const ConditionContext& context, bool immediate) {
+void LiveSession::beginSongSwitch(int song, const ConditionContext& /*context*/, bool immediate) {
     switchTo_ = song;
     candidate_ = -1;
     candidateFor_ = 0;
